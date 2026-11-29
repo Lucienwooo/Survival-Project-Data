@@ -8,6 +8,7 @@ const ignored = "script, style, [data-no-translate], #player-comments-widget";
 const originals = new WeakMap();
 const packs = new Map();
 let activeLanguage = "zh-Hant";
+const languagePaths = { "zh-Hant": "./", en: "./en.html", ko: "./ko.html", ja: "./ja.html" };
 let translations = {};
 let templates = [];
 
@@ -155,6 +156,15 @@ export function initializeLocalization(onChange) {
         }
     }
 
-    select.addEventListener("change", () => activate(select.value));
-    try { activate(localStorage.getItem(preferenceKey) ?? activeLanguage); } catch { activate(activeLanguage); }
+    const entryLanguage = document.documentElement.dataset.siteLanguage;
+    select.addEventListener("change", () => {
+        const target = languagePaths[select.value];
+        if (target && supportedLanguages.includes(entryLanguage) && select.value !== entryLanguage) {
+            window.location.assign(target + window.location.hash);
+        } else activate(select.value);
+    });
+    if (supportedLanguages.includes(entryLanguage)) activate(entryLanguage);
+    else {
+        try { activate(localStorage.getItem(preferenceKey) ?? activeLanguage); } catch { activate(activeLanguage); }
+    }
 }
