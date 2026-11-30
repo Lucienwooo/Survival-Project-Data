@@ -190,7 +190,8 @@ button, select { color: inherit; }
 .enhancement-character-preview { width: 100%; height: auto; aspect-ratio: 16 / 7; display: block; background-color: var(--deep); background-image: linear-gradient(rgba(118, 143, 128, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(118, 143, 128, 0.1) 1px, transparent 1px); background-size: 28px 28px; border: 1px solid var(--line); image-rendering: pixelated; }
 .enhancement-character-preview:focus-visible { outline: 1px solid var(--acid); outline-offset: 2px; }
 .enhancement-character-preview-status { min-height: 15px; margin: 0; color: var(--muted); font-size: 11px; }
-.character-preview-variant { margin-left: auto; min-height: 28px; padding: 2px 8px; color: var(--ink-soft); background: var(--deep); border: 1px solid var(--line); cursor: pointer; font-size: 11px; font-weight: 700; }
+#character-preview-tier-toggle { margin-left: auto; }
+.character-preview-variant { min-height: 28px; padding: 2px 8px; color: var(--ink-soft); background: var(--deep); border: 1px solid var(--line); cursor: pointer; font-size: 11px; font-weight: 700; }
 .character-preview-variant:hover:not(:disabled), .character-preview-variant[aria-pressed="true"] { color: var(--deep); background: var(--acid); border-color: var(--acid); }
 .character-preview-variant:disabled { cursor: not-allowed; opacity: 0.55; }
 .character-preview-variant:focus-visible { outline: 1px solid var(--blue); outline-offset: 1px; }

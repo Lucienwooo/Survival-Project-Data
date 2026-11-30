@@ -6,8 +6,33 @@ const GOBLIN_MAX_HP = 120;
 const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
 const GOBLIN_REACH = 108;
-const PROJECTILE_RANGE = 310;
-const PROJECTILE_SPEED = 390;
+const DEFAULT_RANGED = { range: 310, speed: 390 };
+const SPECIAL_RANGED = {
+    7: { range: 176, speed: 410, release: 0.48 },
+    8: { range: 230, speed: 300, release: 0.76, arc: 45 },
+    11: { range: 250, speed: 270, release: 0.59, steering: 3.4 },
+    12: { range: 106, release: 0.68, armingMs: 145, lifetimeMs: 950, radius: 28 },
+};
+
+function rangedProfile(character) {
+    return SPECIAL_RANGED[(character - 1) % 12 + 1] ?? DEFAULT_RANGED;
+}
+
+export function rangedReleaseFraction(character, frameCount) {
+    return rangedProfile(character).release ?? 2 / frameCount;
+}
+
+function segmentHits(x, y, nextX, nextY, targetX, targetY, radius) {
+    const dx = nextX - x;
+    const dy = (nextY - y) / PREVIEW_DEPTH;
+    const offsetX = targetX - x;
+    const offsetY = (targetY - y) / PREVIEW_DEPTH;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared > 0
+        ? Math.min(1, Math.max(0, (offsetX * dx + offsetY * dy) / lengthSquared))
+        : 0;
+    return (offsetX - t * dx) ** 2 + (offsetY - t * dy) ** 2 <= radius ** 2;
+}
 
 function directionOf(dx, dy) {
     return (Math.round(-Math.atan2(dy / PREVIEW_DEPTH, dx) / DIRECTION_STEP) + 8) % 8;
@@ -76,39 +101,62 @@ export function createPreviewBattle(context, sheet, atlas) {
         const angle = -facing * DIRECTION_STEP;
         const dx = Math.cos(angle);
         const dy = Math.sin(angle);
-        const offset = 15 * scale;
+        const rules = rangedProfile(character);
+        const offset = rules.armingMs ? rules.range : 15 * scale;
+        const x = motion.x + dx * offset;
+        const y = motion.y + dy * offset * PREVIEW_DEPTH;
         projectiles.push({
-            x: motion.x + dx * offset, y: motion.y + dy * offset * PREVIEW_DEPTH,
-            dx, dy, facing, distance: 0, createdAt: timestamp, damage, ...profile,
+            x, y, originX: x, originY: y, angle, facing, distance: 0,
+            createdAt: timestamp, damage, rules, ...profile,
         });
     }
 
-    function advanceEffects(timestamp, delta) {
+    function advanceEffects(timestamp, delta, turn) {
         projectiles = projectiles.filter((shot) => {
-            const x = goblin.x - shot.x;
-            const y = (goblin.y - shot.y) / PREVIEW_DEPTH;
-            const along = x * shot.dx + y * shot.dy;
-            const across = Math.abs(x * shot.dy - y * shot.dx);
-            const next = Math.min(PROJECTILE_RANGE, shot.distance + PROJECTILE_SPEED * delta);
-            if (goblin.hp && across < 19 * goblin.scale && along >= shot.distance - 11 && along <= next + 11) {
+            const { rules, createdAt } = shot;
+            const age = timestamp - createdAt;
+            let nextX = shot.x;
+            let nextY = shot.y;
+            if (rules.armingMs) {
+                if (age >= rules.lifetimeMs) return false;
+                if (age < rules.armingMs) return true;
+            } else {
+                const distance = Math.min(rules.range - shot.distance, rules.speed * delta);
+                shot.distance += distance;
+                if (rules.arc) {
+                    const offset = Math.sin(Math.PI * shot.distance / rules.range) * rules.arc;
+                    const dx = Math.cos(shot.angle);
+                    const dy = Math.sin(shot.angle);
+                    nextX = shot.originX + dx * shot.distance - dy * offset;
+                    nextY = shot.originY + (dy * shot.distance + dx * offset) * PREVIEW_DEPTH;
+                    if (distance > 0) shot.facing = directionOf(nextX - shot.x, nextY - shot.y);
+                } else {
+                    shot.angle += (rules.steering || 0) * turn * delta;
+                    nextX += Math.cos(shot.angle) * distance;
+                    nextY += Math.sin(shot.angle) * distance * PREVIEW_DEPTH;
+                }
+            }
+            const radius = (rules.radius ?? 19) * goblin.scale;
+            if (goblin.hp && segmentHits(shot.x, shot.y, nextX, nextY, goblin.x, goblin.y, radius)) {
                 hitGoblin(timestamp, shot.damage);
                 impacts.push({ startedAt: timestamp, frames: shot.impact });
                 return false;
             }
-            shot.distance = next;
-            return next < PROJECTILE_RANGE;
+            shot.x = nextX;
+            shot.y = nextY;
+            return Boolean(rules.armingMs) || shot.distance < rules.range;
         });
         impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * 34);
         damageLabels = damageLabels.filter(({ startedAt }) => timestamp - startedAt < 720);
     }
 
-    function step(timestamp, delta, motion, guarding) {
+    function step(timestamp, delta, motion, guarding, turn = 0) {
         if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) {
             goblin.hp = GOBLIN_MAX_HP;
             goblinHurtAt = -Infinity;
             strikeStartedAt = timestamp - 7 * STRIKE_FRAME_MS;
         }
-        advanceEffects(timestamp, delta);
+        advanceEffects(timestamp, delta, turn);
         if (!goblin.hp) return null;
         const dx = motion.x - goblin.x;
         const dy = motion.y - goblin.y;
@@ -165,10 +213,9 @@ export function createPreviewBattle(context, sheet, atlas) {
     function drawEffects(timestamp, motion, guardCharacter) {
         for (const shot of projectiles) {
             const timeIndex = Math.floor((timestamp - shot.createdAt) / 45);
-            const index = shot.shot.length === 16 ? shot.facing * 2 : timeIndex % shot.shot.length;
+            const index = shot.shot.length === 16 ? shot.facing * 2 + timeIndex % 2 : timeIndex % shot.shot.length;
             const frame = shot.shot[index];
-            drawFrame(frame, shot.x + shot.dx * shot.distance,
-                shot.y + shot.dy * shot.distance * PREVIEW_DEPTH - 9,
+            drawFrame(frame, shot.x, shot.y - 9,
                 Math.min(0.82, 64 / Math.max(frame[2], frame[3])));
         }
         for (const impact of impacts) {

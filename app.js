@@ -1,8 +1,8 @@
 // 1989/06/04
 import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
-import { createPreviewBattle } from "./character-preview-battle.js?v=2";
+import { createPreviewBattle, rangedReleaseFraction } from "./character-preview-battle.js?v=3";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=4";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -1398,8 +1398,9 @@ async function initializeEnhancementCharacterPreview() {
     const status = document.querySelector("#enhancement-character-preview-status");
     const roster = document.querySelector("#character-preview-roster");
     const rosterCount = document.querySelector("#character-preview-roster-count");
+    const tierToggle = document.querySelector("#character-preview-tier-toggle");
     const alternateColorToggle = document.querySelector("#character-preview-alternate-toggle");
-    if (!panel || !canvas || !status || !roster || !rosterCount || !alternateColorToggle) {
+    if (!panel || !canvas || !status || !roster || !rosterCount || !tierToggle || !alternateColorToggle) {
         console.error("Unable to initialize the character preview: required elements are missing.");
         return;
     }
@@ -1427,7 +1428,8 @@ async function initializeEnhancementCharacterPreview() {
     const battleAssetPath = "./images/preview-battle/forest-battle";
     const kb2Input = createKB2Input();
     const thumbnailButtons = new Map();
-    const assetVersion = "70";
+    const characterNumber = (sprite) => Number(/^character(\d+)/.exec(sprite?.id || "")?.[1]);
+    const assetVersion = "71";
     let sprites = [];
     let baseSprites = [];
     let spritesById = new Map();
@@ -1436,6 +1438,7 @@ async function initializeEnhancementCharacterPreview() {
     let activeSheet = null;
     let selectedBaseSprite = null;
     let alternateColorEnabled = false;
+    let premiumRoster = true;
     let activeScale = 1;
     let movementBounds;
     let previewAction = "idle";
@@ -1542,7 +1545,7 @@ async function initializeEnhancementCharacterPreview() {
         const input = kb2Input.takeFrame();
         const character = previewCharacter();
 
-        const spriteNumber = Number(/^character(\d+)/.exec(activeSprite.id)?.[1]);
+        const spriteNumber = characterNumber(activeSprite);
         if (timestamp >= attackReleaseAt) {
             battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage);
             attackReleaseAt = Infinity;
@@ -1577,7 +1580,7 @@ async function initializeEnhancementCharacterPreview() {
             turn: character.turnSpeed * (turn ? multiplier("turn_speed") : 1)
         }, movementBounds, delta);
 
-        const strikeResult = battle.step(timestamp, delta, motion, guarding);
+        const strikeResult = battle.step(timestamp, delta, motion, guarding, input.x);
         if (strikeResult === "wounded") {
             previewAction = "wounded";
             previewActionStartedAt = timestamp;
@@ -1592,7 +1595,7 @@ async function initializeEnhancementCharacterPreview() {
         const direction = directionOrder[directionIndex()];
         const movementAction = reverse ? "backoff" : running ? "run" : "walk";
         const actionName = moving && previewAction === "idle" ? movementAction : previewAction;
-        const visualAction = actionName === "defense" ? "idle" : actionName === "backoff" ? "walk" : actionName;
+        const visualAction = actionName === "backoff" ? "walk" : actionName;
         let actionFrames = activeSprite.actions?.[visualAction]?.[direction]
             || spritesManifest.actions[visualAction]?.[direction]
             || activeSprite.actions?.idle?.[direction]
@@ -1601,7 +1604,7 @@ async function initializeEnhancementCharacterPreview() {
         if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
         const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = actionName === "defense" ? 0
+        const animationIndex = actionName === "defense" ? Math.min(actionFrames.length - 1, Math.floor(elapsed / 82))
             : actionName === previewAction && previewAction !== "idle"
                 ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
                 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
@@ -1758,7 +1761,7 @@ async function initializeEnhancementCharacterPreview() {
         const damage = calculateCharacterDamage(previewCharacter(), type, 0);
         attackDamage = damage.values[0] * damage.hits;
         meleeLanded = false;
-        attackReleaseAt = melee ? Infinity : timestamp + previewActionDuration * (2 / attackFrames.length);
+        attackReleaseAt = melee ? Infinity : timestamp + previewActionDuration * rangedReleaseFraction(characterNumber(activeSprite), attackFrames.length);
         attackReadyAt = timestamp + Math.max(interval, previewActionDuration);
         return true;
     };
@@ -1866,32 +1869,52 @@ async function initializeEnhancementCharacterPreview() {
         console.error("Unable to load the character thumbnail sheet.", error);
     }
 
-    const fragment = document.createDocumentFragment();
-    baseSprites.forEach((sprite) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "character-preview-option";
-        button.setAttribute("aria-pressed", "false");
-        button.dataset.spriteId = sprite.id;
-        button.setAttribute("aria-label", sprite.label);
-        const thumbnail = document.createElement("canvas");
-        thumbnail.width = 64;
-        thumbnail.height = 80;
-        thumbnail.setAttribute("aria-hidden", "true");
-        const label = document.createElement("span");
-        label.textContent = sprite.label;
-        button.append(thumbnail, label);
-        button.addEventListener("click", () => selectBaseSprite(sprite));
-        thumbnailButtons.set(sprite.id, button);
-        fragment.append(button);
+    const renderRoster = () => {
+        const fragment = document.createDocumentFragment();
+        thumbnailButtons.clear();
+        const visibleSprites = baseSprites.filter((sprite) => {
+            const number = characterNumber(sprite);
+            return premiumRoster ? number >= 13 && number <= 24 : number >= 1 && number <= 12;
+        });
+        visibleSprites.forEach((sprite) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "character-preview-option";
+            button.setAttribute("aria-pressed", "false");
+            button.dataset.spriteId = sprite.id;
+            button.setAttribute("aria-label", sprite.label);
+            const thumbnail = document.createElement("canvas");
+            thumbnail.width = 64;
+            thumbnail.height = 80;
+            thumbnail.setAttribute("aria-hidden", "true");
+            const label = document.createElement("span");
+            label.textContent = sprite.label;
+            button.append(thumbnail, label);
+            button.addEventListener("click", () => selectBaseSprite(sprite));
+            thumbnailButtons.set(sprite.id, button);
+            fragment.append(button);
+        });
+        roster.replaceChildren(fragment);
+        rosterCount.textContent = thumbnailSheet
+            ? `${visibleSprites.length} 個角色`
+            : `${visibleSprites.length} 個角色；縮圖載入失敗`;
+        if (thumbnailSheet) {
+            visibleSprites.forEach((sprite) => drawThumbnail(thumbnailButtons.get(sprite.id), sprite, thumbnailSheet));
+        }
+    };
+
+    tierToggle.addEventListener("click", () => {
+        const number = characterNumber(selectedBaseSprite);
+        if (!Number.isInteger(number)) return;
+        const counterpart = spritesById.get(`character${number + (premiumRoster ? -12 : 12)}`);
+        if (!counterpart) return;
+        premiumRoster = !premiumRoster;
+        tierToggle.textContent = premiumRoster ? "高角" : "普角";
+        tierToggle.setAttribute("aria-pressed", String(premiumRoster));
+        renderRoster();
+        selectBaseSprite(counterpart);
     });
-    roster.append(fragment);
-    rosterCount.textContent = thumbnailSheet
-        ? `${baseSprites.length} 個角色`
-        : `${baseSprites.length} 個角色；縮圖載入失敗`;
-    if (thumbnailSheet) {
-        baseSprites.forEach((sprite) => drawThumbnail(thumbnailButtons.get(sprite.id), sprite, thumbnailSheet));
-    }
+    renderRoster();
 
     const defaultSprite = baseSprites.find((sprite) => sprite.id === "character18") || baseSprites[0];
     if (!defaultSprite) {
