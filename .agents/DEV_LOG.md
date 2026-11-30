@@ -38,3 +38,4 @@
 
 - 2026-12-01 [Survival-Project-Data] 套用麻吉森林原比例地表並輸出四屬性精靈動態影格 | styles.css、images/preview-battle/
 - 2026-12-01 [Survival-Project-Data] 四語圖鑑使用新的 SPE 瀏覽器分頁圖示 | favicon.ico、index.html、en.html、ja.html、ko.html
+- 2026-12-01 [Survival-Project-Data] 四屬精靈每 15 秒各出現 3 隻，依八方向旋轉播放與關閉偏好 | field-spirit-decoration.js、styles.css、四語 HTML、Pages
