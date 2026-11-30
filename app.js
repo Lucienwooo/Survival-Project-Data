@@ -1,7 +1,8 @@
 // 1989/06/04
 import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
+import { createPreviewBattle } from "./character-preview-battle.js?v=1";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=3";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=4";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -1423,9 +1424,7 @@ async function initializeEnhancementCharacterPreview() {
     const directionOrder = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
     const facingStep = 2 * Math.PI / directionOrder.length;
     const attackBufferMs = 220;
-    const projectileSpeed = 390;
-    const projectileRange = 310;
-    const elementGlow = { 火: "#ffb66e", 水: "#8de7ff", 土: "#e7d184", 風: "#98efbb" };
+    const battleAssetPath = "./images/preview-battle/forest-battle";
     const kb2Input = createKB2Input();
     const thumbnailButtons = new Map();
     const assetVersion = "70";
@@ -1446,9 +1445,8 @@ async function initializeEnhancementCharacterPreview() {
     let attackReleaseAt = Infinity;
     let attackFrames = [];
     let queuedAttack = null;
-    let targetHitAt = -Infinity;
-    let practiceTarget;
-    let projectiles = [];
+    let battle = null;
+    let battleLoading = false;
     const motion = { x: 0, y: 0, vx: 0, vy: 0, heading: 0 };
     let animationFrameId = null;
     let previousTimestamp = 0;
@@ -1476,7 +1474,7 @@ async function initializeEnhancementCharacterPreview() {
     const updateStatus = (action, direction) => {
         if (!activeSprite) return;
         const labels = { idle: "待機中", walk: "移動中", run: "奔跑中", backoff: "後退中",
-                         attackMelee: "近戰", attackRanged: "遠程", defense: "防禦" };
+                         attackMelee: "近戰", attackRanged: "遠程", defense: "防禦", wounded: "受傷" };
         const note = activeSprite.actions ? "" : "｜動作順序待核對";
         const nextStatus = `${activeSprite.label}｜${labels[action]}｜朝${directionLabels[direction]}${note}`;
         if (previousStatus !== nextStatus) {
@@ -1533,94 +1531,22 @@ async function initializeEnhancementCharacterPreview() {
         (Math.round(-motion.heading / facingStep) + directionOrder.length) % directionOrder.length
     );
 
-    const releaseAttack = (timestamp, character) => {
-        const heading = -directionIndex() * facingStep;
-        const dx = Math.cos(heading);
-        const dy = Math.sin(heading);
-        if (previewAction === "attackMelee") {
-            const x = practiceTarget.x - motion.x;
-            const y = (practiceTarget.y - motion.y) / PREVIEW_DEPTH;
-            const distance = Math.hypot(x, y);
-            const reach = Math.max(64, activeScale * 94);
-            if (distance <= reach && x * dx + y * dy >= distance * 0.58) targetHitAt = timestamp;
-        } else {
-            const offset = 15 * activeScale;
-            projectiles.push({
-                x: motion.x + dx * offset,
-                y: motion.y + dy * offset * PREVIEW_DEPTH,
-                dx, dy, distance: 0, color: elementGlow[character.element] ?? "#fff1b3"
-            });
-        }
-    };
-
-    const advanceProjectiles = (timestamp, delta) => {
-        projectiles = projectiles.filter((shot) => {
-            const x = practiceTarget.x - shot.x;
-            const y = (practiceTarget.y - shot.y) / PREVIEW_DEPTH;
-            const along = x * shot.dx + y * shot.dy;
-            const across = Math.abs(x * shot.dy - y * shot.dx);
-            const next = Math.min(projectileRange, shot.distance + projectileSpeed * delta);
-            if (across < 14 && along >= shot.distance - 10 && along <= next + 10) {
-                targetHitAt = timestamp;
-                return false;
-            }
-            shot.distance = next;
-            return next < projectileRange;
-        });
-    };
-
-    const drawTarget = (timestamp) => {
-        const { x, y } = practiceTarget;
-        const hit = Math.max(0, 1 - (timestamp - targetHitAt) / 240);
-        context.fillStyle = "#0a100a";
-        context.fillRect(x - 11, y + 5, 22, 5);
-        context.fillStyle = "#785e3c";
-        context.fillRect(x - 2, y - 12, 4, 20);
-        context.beginPath();
-        context.ellipse(x, y - 11, 11, 13, 0, 0, Math.PI * 2);
-        context.fillStyle = hit ? "#f5d68a" : "#9f7c4d";
-        context.fill();
-        context.lineWidth = 2;
-        context.strokeStyle = "#4d3c27";
-        context.stroke();
-        context.beginPath();
-        context.ellipse(x, y - 11, 5, 6, 0, 0, Math.PI * 2);
-        context.stroke();
-        if (hit) {
-            context.fillStyle = "rgba(255,234,148," + hit + ")";
-            context.fillRect(x - 16, y - 12, 4, 2);
-            context.fillRect(x + 12, y - 18, 4, 2);
-            context.fillRect(x - 1, y - 29, 2, 4);
-        }
-    };
-
-    const drawProjectiles = () => {
-        for (const shot of projectiles) {
-            const x = shot.x + shot.dx * shot.distance;
-            const y = shot.y + shot.dy * shot.distance * PREVIEW_DEPTH - 11;
-            context.beginPath();
-            context.moveTo(x - shot.dx * 13, y - shot.dy * 13 * PREVIEW_DEPTH);
-            context.lineTo(x, y);
-            context.lineWidth = 3;
-            context.strokeStyle = shot.color;
-            context.stroke();
-            context.fillStyle = "#fff3d7";
-            context.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
-        }
-    };
-
     const renderFrame = (timestamp) => {
         animationFrameId = null;
-        if (panel.hidden || !activeSprite || !activeSheet) return;
+        if (panel.hidden || !activeSprite || !activeSheet || !battle) return;
 
         const delta = previousTimestamp ? Math.min((timestamp - previousTimestamp) / 1000, 0.05) : 0;
         previousTimestamp = timestamp;
         const input = kb2Input.takeFrame();
         const character = previewCharacter();
 
-        advanceProjectiles(timestamp, delta);
         if (timestamp >= attackReleaseAt) {
-            releaseAttack(timestamp, character);
+            if (previewAction === "attackMelee") {
+                battle.melee(timestamp, motion, directionIndex(), activeScale);
+            } else {
+                const spriteNumber = Number(/^character(\d+)/.exec(activeSprite.id)?.[1]);
+                battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale);
+            }
             attackReleaseAt = Infinity;
         }
         if (previewAction !== "idle" && timestamp >= previewActionStartedAt + previewActionDuration) {
@@ -1638,8 +1564,9 @@ async function initializeEnhancementCharacterPreview() {
 
         const guarding = previewAction === "defense";
         const attacking = previewAction === "attackMelee" || previewAction === "attackRanged";
-        const forward = !guarding && !attacking && (input.y < 0 || input.run);
-        const reverse = !guarding && !attacking && !forward && input.blockHeld;
+        const movementLocked = guarding || attacking || previewAction === "wounded";
+        const forward = !movementLocked && (input.y < 0 || input.run);
+        const reverse = !movementLocked && !forward && input.blockHeld;
         const running = forward && Boolean(input.run);
         const moving = forward || reverse;
         const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
@@ -1652,27 +1579,45 @@ async function initializeEnhancementCharacterPreview() {
             turn: character.turnSpeed * (turn ? multiplier("turn_speed") : 1)
         }, movementBounds, delta);
 
+        const strikeResult = battle.step(timestamp, delta, motion, guarding);
+        if (strikeResult === "wounded") {
+            previewAction = "wounded";
+            previewActionStartedAt = timestamp;
+            previewActionDuration = 310;
+            attackReleaseAt = Infinity;
+            queuedAttack = null;
+            const away = Math.atan2((motion.y - battle.y) / PREVIEW_DEPTH, motion.x - canvas.width * 0.72);
+            motion.vx = Math.cos(away) * 68;
+            motion.vy = Math.sin(away) * PREVIEW_DEPTH * 68;
+        }
+
         const direction = directionOrder[directionIndex()];
         const movementAction = reverse ? "backoff" : running ? "run" : "walk";
         const actionName = moving && previewAction === "idle" ? movementAction : previewAction;
-        const visualAction = guarding ? "idle" : actionName === "backoff" ? "walk" : actionName;
-        const actionFrames = attacking ? attackFrames : (
-            activeSprite.actions?.[visualAction]?.[direction]
+        const visualAction = actionName === "backoff" ? "walk" : actionName;
+        let actionFrames = activeSprite.actions?.[visualAction]?.[direction]
             || spritesManifest.actions[visualAction]?.[direction]
             || activeSprite.actions?.idle?.[direction]
-            || spritesManifest.actions.idle[direction]
-        );
+            || spritesManifest.actions.idle[direction];
+        if (actionName === "attackMelee" || actionName === "attackRanged") actionFrames = attackFrames;
+        if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
         const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = attacking
+        const animationIndex = actionName === previewAction && previewAction !== "idle"
             ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
-            : guarding ? 0 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
+            : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
         const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
             activeSprite.frames[actionFrames[animationIndex]];
 
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.imageSmoothingEnabled = false;
-        drawTarget(timestamp);
+        const loadout = comparisonStates[0];
+        const boots = loadout.equipmentApplied.armor && loadout.slots.armor?.card;
+        const bootElement = boots && boots.art_subtype === "boots" && moving
+            && Math.hypot(motion.vx, motion.vy) > 25 ? boots.element : null;
+        battle.drawGround(timestamp, motion, bootElement);
+        const goblinBehind = battle.y <= motion.y;
+        if (goblinBehind) battle.drawGoblin(timestamp);
         context.drawImage(
             activeSheet,
             sourceX,
@@ -1684,7 +1629,8 @@ async function initializeEnhancementCharacterPreview() {
             Math.round(sourceWidth * activeScale),
             Math.round(sourceHeight * activeScale)
         );
-        drawProjectiles();
+        if (!goblinBehind) battle.drawGoblin(timestamp);
+        battle.drawEffects(timestamp, motion);
         updateStatus(actionName, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -1698,6 +1644,27 @@ async function initializeEnhancementCharacterPreview() {
             return;
         }
         if (!activeSheet || animationFrameId !== null) return;
+        if (!battle) {
+            if (battleLoading) return;
+            battleLoading = true;
+            status.textContent = "正在讀取森林戰鬥素材";
+            const manifest = new URL(battleAssetPath + ".json?v=1", import.meta.url);
+            Promise.all([
+                loadImage(battleAssetPath + ".webp"),
+                fetch(manifest).then((response) => {
+                    if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
+                    return response.json();
+                })
+            ]).then(([sheet, atlas]) => {
+                battle = createPreviewBattle(context, sheet, atlas);
+                battle.reset(motion.y);
+                syncAnimation();
+            }).catch((error) => {
+                status.textContent = "森林戰鬥素材載入失敗";
+                console.error(error);
+            }).finally(() => { battleLoading = false; });
+            return;
+        }
         previousTimestamp = 0;
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -1730,12 +1697,10 @@ async function initializeEnhancementCharacterPreview() {
             };
             previewAction = "idle";
             attackReleaseAt = Infinity;
-            projectiles = [];
-            targetHitAt = -Infinity;
             motion.heading = 0;
             motion.x = (movementBounds.minX + movementBounds.maxX) / 2;
             motion.y = (movementBounds.minY + movementBounds.maxY) / 2;
-            practiceTarget = { x: motion.x + 56, y: motion.y };
+            battle?.reset(motion.y);
             canvas.focus({ preventScroll: true });
             syncAnimation();
         } catch (error) {

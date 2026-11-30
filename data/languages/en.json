@@ -702,5 +702,8 @@
   "HP／BP／MP 回復增加": "Increased HP/BP/MP recovery",
   "減少 BP 消耗": "Reduced BP cost",
   "加速度增加／BP 消耗減少": "Increased acceleration / reduced BP cost",
-  "毒傷害 每秒扣": "Poison damage per second"
+  "毒傷害 每秒扣": "Poison damage per second",
+  "受傷": "Taking damage",
+  "正在讀取森林戰鬥素材": "Loading Forest combat assets",
+  "森林戰鬥素材載入失敗": "Could not load Forest combat assets"
 }
