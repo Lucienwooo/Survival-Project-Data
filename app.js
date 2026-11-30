@@ -1,6 +1,7 @@
 // 1989/06/04
 import { createKB2Input, KB2_BUTTON } from "./character-preview-controls.js?v=2";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=2";
+import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=3";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -55,43 +56,13 @@ const effectLabels = {
 };
 const effectLabelAliases = {
     "攻擊延遲減少": { key: "attack_delay", increase: false },
-    "攻擊延遲增加": { key: "attack_delay", increase: true }
+    "攻擊延遲增加": { key: "attack_delay", increase: true },
+    "加速度增加": { key: "acceleration", increase: true },
+    "BP消耗減少": { key: "bp_consumption", increase: false }
 };
 
-const weaponSpecialSkillOptions = [
-    "忽略對方防禦 36%",
-    "不能近程攻擊3秒 36%",
-    "不可遠程攻擊3秒 36%",
-    "不可發動特殊技能12.5秒 36%",
-    "不可使用鎧甲卡片12.5秒 36%",
-    "反彈",
-    "三連射 36%",
-    "毒傷害 每秒-8 36%",
-    "不可奔跑7秒 36%",
-    "喪失防禦力 2.5秒 36%",
-    "反轉 3 36%",
-    "不可旋轉4秒 36%",
-    "導致對方攻擊遲鈍7秒 36%"
-];
-const weaponSpecialSkillOneOptions = ["攻擊傷害增加 54%", "減少攻擊時間 27%"];
-const bootsSpecialSkillOneOptions = ["增加加速度 45%", "增加最大速度 45%"];
-const armorSpecialSkillOneOptions = [
-    "攻擊延遲減少",
-    "攻擊傷害減少",
-    "震動率增加",
-    "攻擊傷害減少 27%",
-    "攻擊延遲減少 27%",
-    "震動率減少 27%"
-];
-const armorSpecialSkillTwoOptions = ["導致對方攻擊遲鈍 6秒 36%"];
-const pendantSpecialSkillOneOptions = ["增加HP恢復 27%", "增加MP恢復 27%", "增加BP恢復 27%"];
-const armorSpecialSkillOptions = [
-    "保護膜 1.5秒 36%",
-    "隱身斗篷 3秒 36%",
-    "指南針 10秒 36%",
-    "惡魔之眼 8秒 36%"
-];
-const bootsSpecialSkillTwoOptions = ["加速魔鞋 6秒 36%", ...armorSpecialSkillOptions];
+const skillOptionsByType = new Map(Object.entries(equipmentSkills).map(([type, slots]) => [type, slots.map(skillVariants)]));
+
 const cardSkillSelections = new Map();
 const characters = [
     { name: "Xyrho", element: "火", hp: 480, mp: 441, bp: 583, melee: [25, 28], ranged: [11, 12], meleeSpeed: 1.37, rangedSpeed: 2.47, turnSpeed: 4, maxSpeed: 3, acceleration: 2 },
@@ -209,11 +180,15 @@ visitCounter.addEventListener("load", () => { visitCounterFallback.hidden = true
 loadVisitCounter();
 searchInput.addEventListener("input", renderCards);
 elementFilter.addEventListener("change", renderCards);
-categoryFilter.addEventListener("change", renderCards);
+categoryFilter.addEventListener("change", () => {
+    renderSpecialSkillFilters();
+    renderCards();
+});
 skillOneFilter.addEventListener("change", renderCards);
 skillTwoFilter.addEventListener("change", renderCards);
 equipmentLevel.addEventListener("change", () => {
     updateEffectFilterState();
+    renderSpecialSkillFilters();
     renderCards();
     renderCompareSlots();
 });
@@ -267,7 +242,8 @@ initializeLocalization(() => {
     walineInstance?.update({ lang: commentLanguage(), path: walinePath, dark: walineDarkSelector });
     formatWalineRegions();
     if (!walineServer) syncGiscusTheme(document.documentElement.dataset.theme);
-    if (searchInput.value.trim()) renderCards();
+    renderSpecialSkillFilters();
+    renderCards();
 });
 initializePlayerComments(catalogReady);
 
@@ -515,7 +491,6 @@ function createEffectList(card, level = equipmentLevel.value, editable = false) 
     const levelStats = getStatsForLevel(card, level);
     const customStats = getCustomStatLines(card);
     const hasNoBaseStats = !Object.keys(levelStats).length && !customStats.length;
-    if (!editable && !levelNine && hasNoBaseStats) return null;
     const section = document.createElement("section");
     section.className = "card-ability-block";
     const list = document.createElement("ul");
@@ -530,7 +505,7 @@ function createEffectList(card, level = equipmentLevel.value, editable = false) 
     }
     section.append(list);
 
-    if (levelNine) {
+    if (levelNine || !editable) {
         const divider = document.createElement("hr");
         divider.className = "card-special-divider";
         section.append(divider);
@@ -545,8 +520,8 @@ function createEffectList(card, level = equipmentLevel.value, editable = false) 
         }
         if (editable) appendTextLines(specialEffects, parsedSpecial.custom, true);
         else {
-            const options = getCardSpecialSkillOptions(card, parsedSpecial.custom);
-            appendSpecialSkillSelectors(specialEffects, card, options.one, options.two);
+            const options = getCardSpecialSkillOptions(card);
+            appendSpecialSkillSelectors(specialEffects, card, options.one, options.two, level);
         }
         if (!specialEffects.childElementCount) {
             const item = document.createElement("li");
@@ -633,7 +608,7 @@ function createStatItem(key, value, sortable = false) {
     return item;
 }
 
-function appendSpecialSkillSelectors(list, card, firstSkills, secondSkills) {
+function appendSpecialSkillSelectors(list, card, firstSkills, secondSkills, level) {
     const options = { one: firstSkills, two: secondSkills };
     const selection = getCardSkillSelection(card, options);
     for (const [key, slot] of [["one", "S1"], ["two", "S2"]]) {
@@ -647,21 +622,12 @@ function appendSpecialSkillSelectors(list, card, firstSkills, secondSkills) {
         emptyOption.value = "";
         emptyOption.textContent = "未設定";
         select.append(emptyOption);
-        for (const skill of options[key]) {
-            const option = document.createElement("option");
-            option.value = skill;
-            option.textContent = skill;
-            select.append(option);
-        }
+        appendSkillOptions(select, options[key], level);
         select.value = selection[key];
         select.disabled = options[key].length === 0;
         select.addEventListener("change", () => {
             selection[key] = select.value;
             cardSkillSelections.set(String(card.id), selection);
-            const selectedFilters = [skillOneFilter.value, skillTwoFilter.value];
-            renderSpecialSkillFilters();
-            skillOneFilter.value = selectedFilters[0];
-            skillTwoFilter.value = selectedFilters[1];
             renderCards();
             renderCompareSlots();
         });
@@ -671,52 +637,55 @@ function appendSpecialSkillSelectors(list, card, firstSkills, secondSkills) {
     }
 }
 
-function getCardSpecialSkillOptions(card, existingSkills) {
-    const nonBootsSkills = existingSkills.filter((skill) => !skill.includes("加速魔鞋"));
-    if (["axe", "bow", "sword", "wand"].includes(card.art_subtype)) {
-        return {
-            one: weaponSpecialSkillOneOptions,
-            two: [...new Set([
-                ...weaponSpecialSkillOptions.filter((skill) => skill !== "三連射 36%" || ["bow", "wand"].includes(card.art_subtype)),
-                ...nonBootsSkills
-            ])]
-        };
+function getCardSpecialSkillOptions(card) {
+    const [one = [], two = []] = skillOptionsByType.get(card.art_subtype) ?? [];
+    return { one, two };
+}
+
+function appendSkillOptions(select, variants, level) {
+    select.dataset.skillMenu = "";
+    for (const variant of variants) {
+        const { heading, detail } = skillVariantLabel(variant, level);
+        const option = document.createElement("option");
+        option.value = variant.key;
+        option.textContent = heading + " " + detail;
+        option.dataset.skillHeading = heading;
+        option.dataset.skillDetail = detail;
+        option.toggleAttribute("data-skill-maximum", variant.maximum);
+        select.append(option);
     }
-    if (card.art_subtype === "boots") {
-        return {
-            one: bootsSpecialSkillOneOptions,
-            two: [...new Set([...bootsSpecialSkillTwoOptions, ...existingSkills])]
-        };
-    }
-    if (card.art_subtype === "armor") {
-        return {
-            one: armorSpecialSkillOneOptions,
-            two: [...new Set([...armorSpecialSkillOptions, ...armorSpecialSkillTwoOptions, ...nonBootsSkills])]
-        };
-    }
-    if (card.art_subtype === "pendant") {
-        return {
-            one: pendantSpecialSkillOneOptions,
-            two: [...new Set([...armorSpecialSkillOptions, ...nonBootsSkills])]
-        };
-    }
-    if (card.art_subtype === "shield") return { one: existingSkills, two: armorSpecialSkillOptions };
-    return { one: existingSkills, two: [] };
 }
 
 function getCardSkillSelection(card, options) {
     const key = String(card.id);
     const saved = cardSkillSelections.get(key);
-    if (saved && (!saved.one || options.one.includes(saved.one)) && (!saved.two || options.two.includes(saved.two))) return saved;
-    const knownSpecialStats = parseEffectLines(getCardTextLines(card, "special")).values;
-    const matchingSkill = options.one.find((skill) => Object.entries(parseEffectLines([skill]).values)
-        .some(([statKey, value]) => Number(knownSpecialStats[statKey]) === value));
-    const selection = {
-        one: saved && (!saved.one || options.one.includes(saved.one)) ? saved.one : matchingSkill || randomSkill(options.one),
-        two: saved && (!saved.two || options.two.includes(saved.two)) ? saved.two : randomSkill(options.two)
-    };
+    if (saved && ["one", "two"].every((slot) => !saved[slot] || options[slot].some((variant) => variant.key === saved[slot]))) {
+        return saved;
+    }
+    const knownStats = parseEffectLines(getCardTextLines(card, "special")).values;
+    const matching = options.one.find((variant) => Object.entries(getSkillVariantStats(variant, 9))
+        .some(([stat, value]) => knownStats[stat] === value));
+    const selection = {};
+    for (const slot of ["one", "two"]) {
+        const choices = options[slot].map((variant) => variant.key);
+        selection[slot] = saved && (!saved[slot] || choices.includes(saved[slot]))
+            ? saved[slot]
+            : (slot === "one" ? matching?.key : undefined) || randomSkill(choices);
+    }
     cardSkillSelections.set(key, selection);
     return selection;
+}
+
+function getSkillVariantStats(variant, level) {
+    if (variant?.kind !== "passive") return {};
+    const labels = variant.name === "HP／BP／MP 回復增加"
+        ? ["增加 HP 恢復", "增加 BP 恢復", "增加 MP 恢復"]
+        : variant.name.split("／");
+    return parseEffectLines(labels.map((label, index) => label + " " + (variant.value[index] * level) + "%")).values;
+}
+
+function getSkillStatKeys(variants) {
+    return new Set(variants.flatMap((variant) => Object.keys(getSkillVariantStats(variant, 9))));
 }
 
 function randomSkill(skills) {
@@ -1203,42 +1172,28 @@ function updateEffectFilterState() {
 }
 
 function renderSpecialSkillFilters() {
-    const firstSkills = new Set();
-    const secondSkills = new Set();
-    for (const card of cards) {
-        const [first, second] = getSpecialSkillLabels(card);
-        if (first) firstSkills.add(first);
-        if (second) secondSkills.add(second);
-    }
-    for (const [select, skills] of [[skillOneFilter, firstSkills], [skillTwoFilter, secondSkills]]) {
-        const fragment = document.createDocumentFragment();
-        const all = document.createElement("option");
-        all.value = "";
-        all.textContent = "全部";
-        fragment.append(all);
-        for (const skill of [...skills].sort((first, second) => first.localeCompare(second, "zh-Hant"))) {
-            const option = document.createElement("option");
-            option.value = skill;
-            option.textContent = skill;
-            fragment.append(option);
+    const groups = categoryFilter.value
+        ? [skillOptionsByType.get(categoryFilter.value) ?? [[], []]]
+        : [...skillOptionsByType.values()];
+    [skillOneFilter, skillTwoFilter].forEach((select, slot) => {
+        const selected = select.value;
+        const variants = new Map();
+        for (const group of groups) {
+            for (const variant of group[slot]) {
+                const previous = variants.get(variant.key);
+                variants.set(variant.key, { ...variant, maximum: previous ? previous.maximum && variant.maximum : variant.maximum });
+            }
         }
-        select.replaceChildren(fragment);
+        select.replaceChildren(new Option("全部", ""));
+        appendSkillOptions(select, variants.values(), equipmentLevel.value);
+        select.value = variants.has(selected) ? selected : "";
         enhanceResourceSelect(select);
-    }
+    });
 }
 
 function getSpecialSkillLabels(card) {
-    const skills = parseEffectLines(getCardTextLines(card, "special")).custom;
-    const options = getCardSpecialSkillOptions(card, skills);
-    const selection = getCardSkillSelection(card, options);
-    return [selection.one, selection.two].map((line) => {
-        if (!line) return "";
-        const withoutRate = line.replace(/\s*[+-]?\d+(?:\.\d+)?\s*%\s*$/, "").trim();
-        return withoutRate
-            .replace(/\s*\d+(?:\.\d+)?\s*秒/g, " X秒")
-            .replace(/^導致\s+對方/, "導致對方")
-            .trim();
-    });
+    const { one, two } = getCardSkillSelection(card, getCardSpecialSkillOptions(card));
+    return [one, two];
 }
 
 function createComparisonState() {
@@ -2331,23 +2286,24 @@ function getPotentialEquipmentStatProfiles() {
     for (const card of cards) {
         const slot = equipmentSlotForCard(card);
         const parsedSpecial = parseEffectLines(getCardTextLines(card, "special"));
-        const skillOptions = getCardSpecialSkillOptions(card, parsedSpecial.custom).one;
-        const skillStatKeys = new Set(skillOptions.flatMap((skill) => (
-            Object.keys(parseEffectLines([skill]).values)
-        )));
-        const skillChoices = [...new Set(["", ...skillOptions])];
+        const skillOptions = getCardSpecialSkillOptions(card).one;
+        const skillStatKeys = getSkillStatKeys(skillOptions);
+        const skillChoices = [null, ...skillOptions];
 
         for (const level of levels) {
             const baseStats = getStatsForLevel(card, level);
             for (const skill of skillChoices) {
                 const specialStats = { ...parsedSpecial.values };
                 skillStatKeys.forEach((key) => { specialStats[key] = undefined; });
-                Object.assign(specialStats, parseEffectLines([skill]).values);
+
 
                 const stats = { ...baseStats };
                 for (const [key, value] of Object.entries(specialStats)) {
                     if (typeof value !== "number") continue;
                     stats[key] = (stats[key] || 0) + scaleStatToLevel(value, level);
+                }
+                for (const [key, value] of Object.entries(getSkillVariantStats(skill, level))) {
+                    stats[key] = (stats[key] || 0) + value;
                 }
                 profiles[slot].push({ subtype: card.art_subtype, stats });
             }
@@ -2654,15 +2610,15 @@ function renderCompareTotals(comparisonIndex) {
 
 function getSelectedSpecialStats(card, level) {
     const parsedSpecial = parseEffectLines(getCardTextLines(card, "special"));
-    const options = getCardSpecialSkillOptions(card, parsedSpecial.custom);
-    const selectedSkill = getCardSkillSelection(card, options).one;
+    const options = getCardSpecialSkillOptions(card);
+    const selected = getCardSkillSelection(card, options).one;
+    const selectedSkill = options.one.find((variant) => variant.key === selected);
     const specialStats = { ...parsedSpecial.values };
-    const s1StatKeys = new Set(options.one.flatMap((skill) => Object.keys(parseEffectLines([skill]).values)));
-    for (const key of s1StatKeys) specialStats[key] = undefined;
-    Object.assign(specialStats, parseEffectLines([selectedSkill]).values);
-    return Object.fromEntries(Object.entries(specialStats)
-        .filter(([, value]) => typeof value === "number")
-        .map(([key, value]) => [key, scaleStatToLevel(value, level)]));
+    for (const key of getSkillStatKeys(options.one)) delete specialStats[key];
+    return {
+        ...Object.fromEntries(Object.entries(specialStats).map(([key, value]) => [key, scaleStatToLevel(value, level)])),
+        ...getSkillVariantStats(selectedSkill, level)
+    };
 }
 
 function isTextEntry(element) {
@@ -2733,7 +2689,7 @@ function appendColorizedText(container, text) {
 function enhanceResourceSelect(select) {
     let control = select.closest(".resource-select-control");
     const hasResourceTerms = [...select.options].some((option) => /(HP|MP|BP)/.test(option.textContent || ""));
-    if (!control && !hasResourceTerms) return;
+    if (!control && !hasResourceTerms && !("skillMenu" in select.dataset)) return;
     if (!control) {
         control = document.createElement("div");
         control.className = "resource-select-control";
@@ -2785,23 +2741,45 @@ function enhanceResourceSelect(select) {
     const label = select.labels?.[0]?.querySelector(":scope > span");
     trigger.setAttribute("aria-label", sourceAttribute(select, "aria-label") || (label && sourceText(label).trim()) || "選擇能力");
     menu.replaceChildren();
+    updateResourceSelect(control, select);
+}
+
+function populateResourceMenu(control, select) {
+    const menu = control.querySelector(".resource-select-menu");
+    const trigger = control.querySelector(".resource-select-trigger");
     for (const option of select.options) {
         const item = document.createElement("button");
         item.type = "button";
         item.className = "resource-select-option";
         item.setAttribute("role", "option");
         item.setAttribute("aria-selected", String(option.value === select.value));
-        appendColorizedText(item, sourceText(option));
+        appendResourceOption(item, option);
         item.addEventListener("click", () => {
             select.value = option.value;
             select.dispatchEvent(new Event("change", { bubbles: true }));
-            updateResourceSelect(control, select);
             closeResourceSelect(control);
             trigger.focus();
         });
         menu.append(item);
     }
-    updateResourceSelect(control, select);
+}
+
+function appendResourceOption(container, option) {
+    const heading = option.dataset.skillHeading;
+    if (!heading) {
+        appendColorizedText(container, sourceText(option));
+        return;
+    }
+
+    const label = document.createElement("span");
+    label.setAttribute("data-no-translate", "");
+    appendColorizedText(label, translate(heading));
+    const detail = document.createElement("span");
+    detail.setAttribute("data-no-translate", "");
+    detail.classList.toggle("skill-maximum", option.hasAttribute("data-skill-maximum"));
+    const seconds = siteLanguage() === "en" ? " " + translate("秒") + " " : translate("秒");
+    detail.textContent = option.dataset.skillDetail.replace("秒", seconds);
+    container.append(label, " ", detail);
 }
 
 function updateResourceSelect(control, select) {
@@ -2809,13 +2787,15 @@ function updateResourceSelect(control, select) {
     const display = control.querySelector(".resource-select-value");
     if (!display || !selectedOption) return;
     display.replaceChildren();
-    appendColorizedText(display, sourceText(selectedOption));
+    appendResourceOption(display, selectedOption);
     control.querySelectorAll(".resource-select-option").forEach((option, index) => {
         option.setAttribute("aria-selected", String(select.options[index]?.value === select.value));
     });
 }
 
 function openResourceSelect(control) {
+    const menu = control.querySelector(".resource-select-menu");
+    if (!menu.childElementCount) populateResourceMenu(control, control.querySelector("select"));
     document.querySelectorAll(".resource-select-control.is-open").forEach(closeResourceSelect);
     control.classList.add("is-open");
     control.querySelector(".resource-select-trigger").setAttribute("aria-expanded", "true");

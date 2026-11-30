@@ -16,6 +16,7 @@
     --aurora-green: #62d6a2;
     --goblin-beginner: #35d4bd;
     --goblin-hero: #ffad2f;
+    --skill-maximum: #efb183;
     --stat-decrease: #b3293b;
     --stat-melee-text: #c47f83;
     --stat-ranged-text: #cd9aaf;
@@ -48,6 +49,7 @@ html[data-theme="light"] {
     --aurora-green: #247b58;
     --goblin-beginner: #167768;
     --goblin-hero: #a85e00;
+    --skill-maximum: #a55932;
     --stat-decrease: #9f2535;
     --stat-melee-text: #9a5057;
     --stat-ranged-text: #985a72;
@@ -415,6 +417,7 @@ button, select { color: inherit; }
 .resource-select-menu { width: 100%; max-height: min(280px, 50vh); position: absolute; top: calc(100% + 3px); left: 0; z-index: 35; overflow-y: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38); }
 .resource-select-menu[hidden] { display: none; }
 .resource-select-option { width: 100%; min-height: 32px; padding: 6px 8px; display: block; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 11px; text-align: left; }
+.skill-maximum { color: var(--skill-maximum); }
 .resource-select-option:hover, .resource-select-option:focus-visible, .resource-select-option[aria-selected="true"] { background: var(--surface-raised); }
 .skill-control .resource-select-trigger { height: 33px; padding-left: 8px; font-size: 11px; }
 .card-special-skill-row .resource-select-trigger { padding: 3px; font-size: 10px; }
