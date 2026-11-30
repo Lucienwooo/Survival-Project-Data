@@ -48,7 +48,7 @@ function directionOf(dx, dy) {
     return (Math.round(-Math.atan2(dy / PREVIEW_DEPTH, dx) / DIRECTION_STEP) + 8) % 8;
 }
 
-export function createPreviewBattle(context, sheet, atlas, floor, meleeSheet) {
+export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     const goblin = { x: context.canvas.width * 0.72, y: 0, facing: 4, scale: 1, hp: GOBLIN_MAX_HP };
     let defeatedAt = -Infinity;
     let playerHp = 0;
@@ -113,8 +113,16 @@ export function createPreviewBattle(context, sheet, atlas, floor, meleeSheet) {
         if (right < x + goblinLeft || left > x + goblinRight
             || bottom < y + goblinTop || top > y + goblinBottom) return false;
         hitGoblin(timestamp, damage);
-        addImpact(timestamp, atlas.meleeImpacts[character], meleeSheet);
+        addImpact(timestamp, atlas.meleeImpacts[character], attackSheet);
         return true;
+    }
+
+    function drawAttackEffect(motion, scale, character, frameIndex) {
+        const frame = atlas.attackEffects[character]?.[frameIndex];
+        if (!frame) return;
+        context.globalCompositeOperation = "screen";
+        drawFrame(frame, motion.x, motion.y, scale, attackSheet);
+        context.globalCompositeOperation = "source-over";
     }
 
     function addImpact(timestamp, frames, image = sheet) {
@@ -315,7 +323,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, meleeSheet) {
     }
 
     return {
-        reset, melee, fire, step, drawBackground, drawGround, drawGoblin, drawEffects,
+        reset, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
         get y() { return goblin.y; },
         get playerHp() { return playerHp; },
         get playerMaxHp() { return playerMaxHp; },

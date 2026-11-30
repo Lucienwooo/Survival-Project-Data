@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=6";
+import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=7";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=2";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
 
@@ -1647,7 +1647,8 @@ async function initializeEnhancementCharacterPreview() {
             || spritesManifest.actions[visualAction]?.[direction]
             || activeSprite.actions?.idle?.[direction]
             || spritesManifest.actions.idle[direction];
-        if (actionName === "attackMelee" || actionName === "attackRanged") actionFrames = attackFrames;
+        const playingAttack = actionName === "attackMelee" || actionName === "attackRanged";
+        if (playingAttack) actionFrames = attackFrames;
         if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
         if (actionName === "defeated") actionFrames = [184 + directionIndex(), 192 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
@@ -1658,8 +1659,9 @@ async function initializeEnhancementCharacterPreview() {
         if (actionName === "attackMelee" && !meleeLanded && animationIndex >= 2) {
             meleeLanded = battle.melee(timestamp, motion, directionIndex(), spriteNumber, animationIndex - 2, attackDamage);
         }
+        const frameIndex = actionFrames[animationIndex];
         const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
-            activeSprite.frames[actionFrames[animationIndex]];
+            activeSprite.frames[frameIndex];
 
         context.imageSmoothingEnabled = false;
         battle.drawBackground();
@@ -1681,6 +1683,7 @@ async function initializeEnhancementCharacterPreview() {
             Math.round(sourceWidth * activeScale),
             Math.round(sourceHeight * activeScale)
         );
+        if (playingAttack) battle.drawAttackEffect(motion, activeScale, spriteNumber, frameIndex);
         if (!goblinBehind) battle.drawGoblin(timestamp);
         battle.drawEffects(timestamp, motion, ((spriteNumber - 1) % characters.length) + 1);
         updateStatus(actionName, direction);
@@ -1700,17 +1703,17 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=4", import.meta.url);
+            const manifest = new URL(battleAssetPath + ".json?v=5", import.meta.url);
             Promise.all([
                 loadImage(battleAssetPath + ".webp", "2"),
                 loadImage("./images/preview-battle/machi-forest.webp", "1"),
-                loadImage("./images/preview-battle/forest-melee.webp", "1"),
+                loadImage("./images/preview-battle/forest-attack-effects.webp", "1"),
                 fetch(manifest).then((response) => {
                     if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
                     return response.json();
                 })
-            ]).then(([sheet, floor, meleeSheet, atlas]) => {
-                battle = createPreviewBattle(context, sheet, atlas, floor, meleeSheet);
+            ]).then(([sheet, floor, attackSheet, atlas]) => {
+                battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
                 battle.reset(motion.y, activeScale, previewCharacter().hp);
                 syncAnimation();
             }).catch((error) => {
