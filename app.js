@@ -1,7 +1,7 @@
 // 1989/06/04
-import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=4";
+import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=5";
-import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
+import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=2";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
@@ -1458,6 +1458,9 @@ async function initializeEnhancementCharacterPreview() {
     let previewActionStartedAt = 0;
     let previewActionDuration = 0;
     let attackReadyAt = 0;
+    let guardReadyAt = 0;
+    let guardHeading = 0;
+    let guardElapsed = 0;
     let attackReleaseAt = Infinity;
     let attackFrames = [];
     let attackDamage = 0;
@@ -1515,6 +1518,7 @@ async function initializeEnhancementCharacterPreview() {
         clearPressedInputs();
         previewAction = "idle";
         attackReadyAt = 0;
+        guardReadyAt = 0;
         attackReleaseAt = Infinity;
         motion.heading = 0;
         motion.x = canvas.width / 2;
@@ -1580,6 +1584,11 @@ async function initializeEnhancementCharacterPreview() {
             battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage, shotSpeedMultiplier);
             attackReleaseAt = Infinity;
         }
+        if (previewAction === "defense") {
+            const elapsed = timestamp - previewActionStartedAt;
+            advancePreviewGuard(motion, guardHeading, guardElapsed, elapsed, previewActionDuration, activeScale, movementBounds);
+            guardElapsed = elapsed;
+        }
         if (previewAction !== "idle" && previewAction !== "defeated" && timestamp >= previewActionStartedAt + previewActionDuration) {
             previewAction = "idle";
         }
@@ -1599,7 +1608,7 @@ async function initializeEnhancementCharacterPreview() {
         const attacking = previewAction === "attackMelee" || previewAction === "attackRanged";
         const movementLocked = guarding || attacking || previewAction === "wounded" || previewAction === "defeated";
         const forward = !movementLocked && (input.y < 0 || input.run);
-        const reverse = !movementLocked && !forward && input.blockHeld;
+        const reverse = !movementLocked && !forward && timestamp >= guardReadyAt && input.blockHeld;
         const running = forward && Boolean(input.run);
         const moving = forward || reverse;
         const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
@@ -1643,8 +1652,7 @@ async function initializeEnhancementCharacterPreview() {
         if (actionName === "defeated") actionFrames = [184 + directionIndex(), 192 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
         const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = actionName === "defense" ? Math.min(actionFrames.length - 1, Math.floor(elapsed / 140))
-            : actionName === previewAction && previewAction !== "idle"
+        const animationIndex = actionName === previewAction && previewAction !== "idle"
                 ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
                 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
         if (actionName === "attackMelee" && !meleeLanded && animationIndex >= 2) {
@@ -1775,11 +1783,17 @@ async function initializeEnhancementCharacterPreview() {
         const guarding = action === "defense";
         const direction = directionOrder[directionIndex()];
         const poses = activeSprite.actions?.[action]?.[direction];
+        if (guarding && timestamp < guardReadyAt) return false;
         if (!guarding && (!poses || timestamp < attackReadyAt)) return false;
         previewAction = action;
         previewActionStartedAt = timestamp;
         if (guarding) {
-            previewActionDuration = 700 * Math.max(0.2, 1 + getAppliedCharacterStatBonus("defense_time", 0) / 100);
+            const { duration, recovery } = previewGuardTiming(characterNumber(activeSprite), getAppliedCharacterStatBonus("defense_time", 0));
+            previewActionDuration = duration;
+            guardReadyAt = timestamp + duration + recovery;
+            guardHeading = motion.heading;
+            guardElapsed = 0;
+            motion.vx = motion.vy = 0;
             return true;
         }
         const melee = action === "attackMelee";
@@ -2255,7 +2269,10 @@ function renderPetSlot(panel, state, comparisonIndex) {
     const description = document.createElement("p");
     description.className = "compare-pet-description";
     description.textContent = state.pet.description || "已收錄卡面，能力說明待核對。";
-    content.append(heading, description);
+    const details = document.createElement("div");
+    details.className = "compare-pet-details";
+    details.append(heading, description);
+    content.append(details);
 }
 
 function closeEquipmentPicker() {

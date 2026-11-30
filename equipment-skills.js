@@ -136,5 +136,9 @@ export function skillVariantLabel({ name, kind, value }, level) {
     if (kind === "poison") return { heading: name + " 每秒扣", detail: value + chance };
     if (kind === "chance") return { heading: name, detail: chance };
     const multiplier = kind === "passive" ? level : 1;
+    if (name === "HP／BP／MP 回復增加") {
+        const rates = value.every((amount) => amount === value[0]) ? value.slice(0, 1) : value;
+        return { heading: name, detail: rates.map((amount) => amount * multiplier).join("/") + "%" };
+    }
     return { heading: name, detail: value.map((amount) => (amount * multiplier) + "%").join(" ＋ ") };
 }

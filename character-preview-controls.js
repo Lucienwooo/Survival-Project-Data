@@ -48,6 +48,26 @@ export function createKB2Input() {
 export const PREVIEW_DEPTH = 0.64;
 
 const RUN_MULTIPLIER = 1.65;
+// Active guard and follow-up delay in ms, indexed by the character atlas number.
+// Reference WebAssembly CharacterStats table, character IDs 10 to 240.
+const GUARD_TIMINGS = [
+    [250, 60], [250, 60], [250, 60], [260, 55], [230, 85], [260, 55],
+    [250, 60], [330, 35], [200, 50], [250, 60], [250, 60], [250, 60],
+    [250, 60], [250, 60], [250, 60], [260, 55], [230, 85], [260, 55],
+    [250, 60], [330, 35], [200, 50], [200, 50], [250, 60], [250, 60]
+];
+
+export function previewGuardTiming(characterNumber, durationBonus) {
+    const [duration, recovery] = GUARD_TIMINGS[characterNumber - 1] ?? GUARD_TIMINGS[0];
+    return { duration: duration * Math.max(0.2, 1 + durationBonus / 100), recovery };
+}
+
+export function advancePreviewGuard(motion, heading, previousElapsed, elapsed, duration, scale, bounds) {
+    const progress = (time) => 1 - (1 - Math.min(1, Math.max(0, time / duration))) ** 2;
+    const step = 8 * scale * (progress(elapsed) - progress(previousElapsed));
+    motion.x = Math.min(bounds.maxX, Math.max(bounds.minX, motion.x - Math.cos(heading) * step));
+    motion.y = Math.min(bounds.maxY, Math.max(bounds.minY, motion.y - Math.sin(heading) * PREVIEW_DEPTH * step));
+}
 
 function previewWalkSpeed(speedRating) {
     return 64 + speedRating * 17;

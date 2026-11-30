@@ -270,7 +270,7 @@ button, select { color: inherit; }
 .currency-formulas p, .currency-formulas ul { margin: 5px 0 0; font-size: 11px; line-height: 1.7; }
 .currency-formulas ul { padding-left: 19px; }
 
-.compare-panel { --compare-equipment-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr); width: 100%; margin: 0 0 1px; padding: 1px; display: grid; grid-template-columns: 42px minmax(0, 3fr) minmax(118px, 0.85fr) minmax(230px, 1.65fr); align-items: start; gap: 1px; position: relative; z-index: 5; background: var(--surface); border: 1px solid var(--line); }
+.compare-panel { --compare-equipment-columns: minmax(0, 0.93fr) minmax(0, 0.93fr) minmax(0, 1.14fr); width: 100%; margin: 0 0 1px; padding: 1px; display: grid; grid-template-columns: 42px minmax(0, min(51%, 532px)) minmax(118px, 0.85fr) minmax(230px, 1.65fr); align-items: start; gap: 1px; position: relative; z-index: 5; background: var(--surface); border: 1px solid var(--line); }
 .compare-panel[hidden] { display: none; }
 .compare-panel.is-locked { border-color: var(--coral); }
 .compare-panel-actions { width: 100%; margin: 1px 0; display: flex; gap: 1px; }
@@ -296,8 +296,9 @@ button, select { color: inherit; }
 .compare-slot[data-slot="weapon"] { --card-accent: #78aab4; }
 .compare-slot[data-slot="armor"] { --card-accent: #9cac68; }
 .compare-pet { grid-column: 3; grid-row: 1 / span 3; align-self: stretch; padding: 3px; --card-accent: #bb8eb0; }
-.compare-pet .compare-empty-open { align-self: center; }
-.compare-pet-description { margin: 4px 1px; color: var(--ink-soft); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.compare-pet .compare-empty-open { flex: 0 0 auto; align-self: center; min-height: 0; }
+.compare-pet-details { flex: 1; min-width: 0; margin: 0 1px; }
+.compare-pet-description { margin: 4px 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
 .compare-slot h3 { margin: 0 0 1px; font-size: 13px; }
 .compare-slot-content { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: visible; }
 .compare-slot .card-ability-block { min-height: 0; display: flex; flex: 1; flex-direction: column; }
@@ -671,7 +672,7 @@ html[data-theme="light"] .footer-visits img { filter: invert(1); }
 @keyframes sponsor-pop { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes sponsor-backdrop { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 1160px) {
-    .compare-panel { grid-template-columns: 42px minmax(0, 1fr) minmax(112px, 22%); }
+    .compare-panel { grid-template-columns: 42px minmax(0, min(69%, 532px)) minmax(112px, 1fr); }
     .character-stats-panel { grid-column: 2 / -1; grid-row: 4; }
     .goblin-calculator { grid-column: 2 / -1; grid-row: 5; }
 }
@@ -699,8 +700,8 @@ html[data-theme="light"] .footer-visits img { filter: invert(1); }
 @media (max-width: 640px) {
     .compare-pet { grid-column: 2; grid-row: 4; min-height: 0; }
     .compare-pet .compare-slot-content { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px; }
-    .compare-pet .compare-empty-open { grid-row: 1 / span 2; }
-    .compare-pet-description { grid-column: 2; }
+    .compare-pet .compare-empty-open { width: auto; }
+    .compare-pet-details { grid-column: 2; }
     .character-stats-panel { grid-row: 5; }
     .goblin-calculator { grid-row: 6; }
     .site-header { min-height: 55px; padding: 0 18px; }
