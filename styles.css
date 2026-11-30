@@ -488,6 +488,8 @@ button, select { color: inherit; }
 .reset-button span { color: var(--coral); font-size: 18px; line-height: 0.8; }
 .reset-button:hover { color: var(--deep); background: var(--acid); border-color: var(--acid); }
 .filter-footnote { margin-top: 30px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+.card-animation-toggle { display: flex; align-items: center; gap: 7px; width: fit-content; margin-top: 12px; color: var(--ink-soft); font-size: 12px; cursor: pointer; }
+.card-animation-toggle input { margin: 0; accent-color: var(--acid); }
 .footnote-rule { width: 32px; height: 3px; display: block; background: var(--coral); }
 .filter-footnote p { max-width: 190px; margin: 10px 0 0; }
 
@@ -540,6 +542,8 @@ button, select { color: inherit; }
 .gold-card-art::before, .gold-card-art::after { position: absolute; inset: 0; z-index: 2; content: ""; pointer-events: none; }
 .gold-card-art::before { background: url("./images/card_effects/images_global_card_out_line_l_gold_n365.png") center / 100% 100% no-repeat; }
 .gold-card-art::after { z-index: 3; background: url("./images/card_effects/images_global_card_out_line_l_bcard_gold_event_twingkle.png") 0 0 / 900% 100% no-repeat; mix-blend-mode: screen; animation: gold-card-twinkle 3.333333s steps(9, jump-none) infinite; }
+:root[data-card-animation="off"] .gold-card-art::after,
+:root[data-card-animation="off"] .character-equipment-toggle.has-card::before { display: none; }
 @keyframes mini-gold-card-twinkle {
     0% { background-position: 0 0; opacity: 1; }
     16.666% { background-position: 100% 0; opacity: 1; }
@@ -796,4 +800,6 @@ html[data-theme="light"] .footer-visits img { filter: invert(1); }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    :root[data-card-animation="on"] .gold-card-art::after { animation-duration: 3.333333s !important; animation-iteration-count: infinite !important; }
+    :root[data-card-animation="on"] .character-equipment-toggle.has-card::before { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; }
 }

@@ -34,3 +34,4 @@
 - 2026-12-01 [Survival-Project-Data] 接上角色 HP、倒下與重生，套用移動近戰倍率並放寬畫布邊界 | app.js、character-preview-controls.js、character-preview-battle.js
 - 2026-12-01 [Survival-Project-Data] 新增寵物預覽欄，依技能字寬縮排並修正防禦操作、弓杖遠攻及瓦倫範圍攻擊 | app.js、styles.css、character-preview-battle.js、forest-battle.json
 - 2026-12-01 [Survival-Project-Data] 對照參考版 24 個角色防禦時間與後退動作、縮緊裝備欄並調整寵物說明及墜飾顯示 | app.js、character-preview-controls.js、equipment-skills.js、styles.css
+- 2026-12-01 [Survival-Project-Data] 修正減少動態時卡框顯示，新增跨語系卡框動畫開關並記住個別瀏覽器偏好 | app.js (initializeCardAnimationPreference)、styles.css、四語系頁面

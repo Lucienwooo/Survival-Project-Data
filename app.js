@@ -254,6 +254,7 @@ sponsorDialog.addEventListener("click", (event) => {
     if (event.target === sponsorDialog) sponsorDialog.close();
 });
 
+initializeCardAnimationPreference();
 const catalogReady = loadCatalog();
 initializeLocalization(() => {
     walineInstance?.update({ lang: commentLanguage(), path: walinePath, dark: walineDarkSelector });
@@ -1378,6 +1379,35 @@ function getSavedTheme() {
     } catch {
         return "dark";
     }
+}
+
+function initializeCardAnimationPreference() {
+    const toggle = document.querySelector("#card-animation-toggle");
+    if (!toggle) return;
+
+    const systemReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const storageKey = "sp-card-catalog-frame-animation";
+    let preference;
+    try {
+        preference = localStorage.getItem(storageKey);
+    } catch {
+        preference = null;
+    }
+    const update = () => {
+        toggle.checked = preference === "on" || (preference !== "off" && !systemReducedMotion.matches);
+        document.documentElement.dataset.cardAnimation = toggle.checked ? "on" : "off";
+    };
+    toggle.addEventListener("change", () => {
+        preference = toggle.checked ? "on" : "off";
+        update();
+        try {
+            localStorage.setItem(storageKey, preference);
+        } catch {
+            // The setting still applies to this page.
+        }
+    });
+    systemReducedMotion.addEventListener("change", update);
+    update();
 }
 
 function setTheme(theme, persist = false) {
