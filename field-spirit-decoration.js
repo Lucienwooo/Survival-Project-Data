@@ -2,6 +2,10 @@ const WAVE_INTERVAL = 15000;
 const WAVE_DURATION = 3000;
 const SPEED_FACTOR = 2 / 3;
 const COUNT_PER_ELEMENT = 3;
+const FIRST_GIANT_WAVE = 3;
+const SECOND_GIANT_WAVE = FIRST_GIANT_WAVE + 30;
+const GIANT_WAVE_INTERVAL = 100;
+const MAX_GIANT_CHANCE = 0.05;
 const DIRECTIONS = 8;
 const FULL_TURN = Math.PI * 2;
 const STORAGE_KEY = "sp-field-spirit-animation";
@@ -45,20 +49,46 @@ async function loadImage(url) {
     return sheet;
 }
 
-function makeWave(atlas, width, height) {
-    const margin = Math.min(32, width / 4, height / 4);
-    return Object.values(atlas.elements).flatMap(({ movement, pickup }) =>
-        Array.from({ length: COUNT_PER_ELEMENT }, () => ({
+function makeWave(atlas, width, height, waveNumber) {
+    const elements = Object.values(atlas.elements);
+    const count = elements.length * COUNT_PER_ELEMENT;
+    const giantWave = waveNumber === FIRST_GIANT_WAVE || waveNumber === SECOND_GIANT_WAVE ||
+        waveNumber % GIANT_WAVE_INTERVAL === 0;
+    const giantIndex = giantWave ? Math.floor(Math.random() * count) : -1;
+
+    return Array.from({ length: count }, (_, index) => {
+        const { movement, pickup } = elements[Math.floor(index / COUNT_PER_ELEMENT)];
+        let scale = 0.56 + Math.random() * 0.24;
+        let giantRadius = 0;
+        if (index === giantIndex) {
+            const useMaximum = waveNumber === FIRST_GIANT_WAVE || Math.random() < MAX_GIANT_CHANCE;
+            scale *= useMaximum ? 10 : 3 + Math.floor(Math.random() * 7);
+            giantRadius = scale * Math.max(...[...movement.frames, ...pickup.frames].map(frameRadius));
+        }
+        const [marginX, marginY] = spiritMargins(giantRadius, width, height);
+        return {
             movement,
             disappearance: pickup,
-            x: margin + Math.random() * (width - 2 * margin),
-            y: margin + Math.random() * (height - 2 * margin),
+            x: marginX + Math.random() * (width - 2 * marginX),
+            y: marginY + Math.random() * (height - 2 * marginY),
             angle: Math.random() * FULL_TURN,
             speed: (22 + Math.random() * 30) * SPEED_FACTOR,
             turn: (Math.random() - 0.5) * 2,
-            scale: 0.56 + Math.random() * 0.24,
+            scale,
+            giantRadius,
             phase: Math.floor(Math.random() * movement.frames.length / DIRECTIONS),
-        })));
+        };
+    });
+}
+
+function frameRadius({ rect: [, , width, height], hotspot: [x, y] }) {
+    return Math.max(x, y, width - x, height - y);
+}
+
+function spiritMargins(giantRadius, width, height) {
+    const margin = Math.min(32, width / 4, height / 4);
+    if (!giantRadius) return [margin, margin];
+    return [Math.min(giantRadius, width / 2), Math.min(giantRadius, height / 2)];
 }
 
 function paintSpirit(context, image, sprite, elapsed, delta, width, height) {
@@ -74,20 +104,20 @@ function paintSpirit(context, image, sprite, elapsed, delta, width, height) {
         }
         return;
     }
-    const margin = Math.min(32, width / 4, height / 4);
+    const [marginX, marginY] = spiritMargins(sprite.giantRadius, width, height);
     sprite.angle += sprite.turn * delta;
     let dx = Math.cos(sprite.angle) * sprite.speed * delta;
     let dy = Math.sin(sprite.angle) * sprite.speed * delta;
-    if (sprite.x + dx < margin || sprite.x + dx > width - margin) {
+    if (marginX < width / 2 && (sprite.x + dx < marginX || sprite.x + dx > width - marginX)) {
         sprite.angle = Math.PI - sprite.angle;
         dx = -dx;
     }
-    if (sprite.y + dy < margin || sprite.y + dy > height - margin) {
+    if (marginY < height / 2 && (sprite.y + dy < marginY || sprite.y + dy > height - marginY)) {
         sprite.angle = -sprite.angle;
         dy = -dy;
     }
-    sprite.x = Math.max(margin, Math.min(width - margin, sprite.x + dx));
-    sprite.y = Math.max(margin, Math.min(height - margin, sprite.y + dy));
+    sprite.x = Math.max(marginX, Math.min(width - marginX, sprite.x + dx));
+    sprite.y = Math.max(marginY, Math.min(height - marginY, sprite.y + dy));
 
     const { frames, frameMs } = sprite.movement;
     const direction = spiritDirection(Math.cos(sprite.angle), Math.sin(sprite.angle));
@@ -121,6 +151,7 @@ function initializeFieldSpirits() {
     let timer = 0;
     let frame = 0;
     let generation = 0;
+    let waveNumber = 0;
     let assets;
     let width = 0;
     let height = 0;
@@ -180,13 +211,14 @@ function initializeFieldSpirits() {
             }
             endWave();
             sizeCanvas();
-            const sprites = makeWave(atlas, width, height);
+            const sprites = makeWave(atlas, width, height, waveNumber + 1);
             const disappearanceMs = Math.max(...sprites.map(({ disappearance }) =>
                 disappearance.frames.length * disappearance.frameMs));
             const started = performance.now();
             let previous = started;
             canvas.hidden = false;
             raiseWave();
+            waveNumber += 1;
             timer = window.setTimeout(startWave, WAVE_INTERVAL + disappearanceMs);
             function draw(now) {
                 const elapsed = Math.max(0, now - started);
