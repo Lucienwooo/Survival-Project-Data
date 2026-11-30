@@ -1,8 +1,10 @@
-import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
+import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=4";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
 const GOBLIN_MAX_HP = 120;
+const GOBLIN_MELEE_DAMAGE = 24;
+export const PLAYER_RECOVERY_MS = 2200;
 const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
 const GOBLIN_REACH = 108;
@@ -41,6 +43,8 @@ function directionOf(dx, dy) {
 export function createPreviewBattle(context, sheet, atlas) {
     const goblin = { x: context.canvas.width * 0.72, y: 0, facing: 4, scale: 1, hp: GOBLIN_MAX_HP };
     let defeatedAt = -Infinity;
+    let playerHp = 0;
+    let playerMaxHp = 0;
     let damageLabels = [];
     let strikeStartedAt = -Infinity;
     let strikeApplied = false;
@@ -58,11 +62,12 @@ export function createPreviewBattle(context, sheet, atlas) {
             Math.round(width * scale), Math.round(height * scale));
     }
 
-    function reset(y, scale) {
+    function reset(y, scale, maxHp) {
         goblin.y = y;
         goblin.scale = scale;
         goblin.facing = 4;
         goblin.hp = GOBLIN_MAX_HP;
+        playerHp = playerMaxHp = maxHp;
         defeatedAt = -Infinity;
         damageLabels = [];
         strikeStartedAt = goblinHurtAt = guardAt = -Infinity;
@@ -75,7 +80,7 @@ export function createPreviewBattle(context, sheet, atlas) {
 
     function hitGoblin(timestamp, damage) {
         goblin.hp = Math.max(0, goblin.hp - damage);
-        damageLabels.push({ damage, startedAt: timestamp });
+        damageLabels.push({ damage, startedAt: timestamp, player: false });
         if (!goblin.hp) defeatedAt = timestamp;
         goblinHurtAt = timestamp;
         const strikeElapsed = timestamp - strikeStartedAt;
@@ -157,7 +162,7 @@ export function createPreviewBattle(context, sheet, atlas) {
             strikeStartedAt = timestamp - 7 * STRIKE_FRAME_MS;
         }
         advanceEffects(timestamp, delta, turn);
-        if (!goblin.hp) return null;
+        if (!goblin.hp || !playerHp) return null;
         const dx = motion.x - goblin.x;
         const dy = motion.y - goblin.y;
         if (timestamp - strikeStartedAt < 3 * STRIKE_FRAME_MS || timestamp - strikeStartedAt >= 7 * STRIKE_FRAME_MS) {
@@ -173,7 +178,9 @@ export function createPreviewBattle(context, sheet, atlas) {
                 guardAt = timestamp;
                 return "defense";
             }
-            return "wounded";
+            playerHp = Math.max(0, playerHp - GOBLIN_MELEE_DAMAGE);
+            damageLabels.push({ damage: GOBLIN_MELEE_DAMAGE, startedAt: timestamp, player: true });
+            return playerHp ? "wounded" : "defeated";
         }
         const close = Math.hypot(dx, dy / PREVIEW_DEPTH) <= GOBLIN_REACH * goblin.scale;
         if (close && strikeElapsed >= 1150 && timestamp - goblinHurtAt >= 250) {
@@ -236,20 +243,35 @@ export function createPreviewBattle(context, sheet, atlas) {
             context.fillStyle = "#eb6860";
             context.fillRect(barX, barY, Math.ceil(48 * goblin.hp / GOBLIN_MAX_HP), 4);
         }
+        const playerBarX = Math.min(context.canvas.width - 51, Math.max(3, Math.round(motion.x - 24)));
+        const playerBarY = Math.max(19, Math.round(motion.y - 48 * goblin.scale));
+        context.fillStyle = "#111613";
+        context.fillRect(playerBarX - 1, playerBarY - 1, 50, 6);
+        context.fillStyle = "#425333";
+        context.fillRect(playerBarX, playerBarY, 48, 4);
+        context.fillStyle = "#b8df75";
+        context.fillRect(playerBarX, playerBarY, Math.ceil(48 * playerHp / playerMaxHp), 4);
+
         context.font = "bold 15px sans-serif";
         context.textAlign = "center";
-        for (const { damage, startedAt } of damageLabels) {
+        for (const { damage, startedAt, player } of damageLabels) {
             const age = (timestamp - startedAt) / 720;
-            const y = barY - 5 - age * 26;
+            const x = player ? playerBarX + 24 : goblin.x;
+            const y = Math.max(13, (player ? playerBarY : barY) - 5 - age * 26);
             context.globalAlpha = 1 - age;
             context.lineWidth = 3;
             context.strokeStyle = "#38281c";
-            context.fillStyle = "#ffe5a0";
-            context.strokeText(String(damage), goblin.x, y);
-            context.fillText(String(damage), goblin.x, y);
+            context.fillStyle = player ? "#f79b92" : "#ffe5a0";
+            context.strokeText(String(damage), x, y);
+            context.fillText(String(damage), x, y);
         }
         context.globalAlpha = 1;
     }
 
-    return { reset, melee, fire, step, drawGround, drawGoblin, drawEffects, get y() { return goblin.y; } };
+    return {
+        reset, melee, fire, step, drawGround, drawGoblin, drawEffects,
+        get y() { return goblin.y; },
+        get playerHp() { return playerHp; },
+        get playerMaxHp() { return playerMaxHp; },
+    };
 }

@@ -47,10 +47,22 @@ export function createKB2Input() {
 // Project world motion onto the shallower vertical axis of the preview.
 export const PREVIEW_DEPTH = 0.64;
 
+const RUN_MULTIPLIER = 1.65;
+
+function previewWalkSpeed(speedRating) {
+    return 64 + speedRating * 17;
+}
+
+export function previewMeleeMotionMultiplier(motion, speedRating) {
+    const speed = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH);
+    const baseRunSpeed = previewWalkSpeed(speedRating) * RUN_MULTIPLIER;
+    return 1 + 0.2 * speed / baseRunSpeed;
+}
+
 export function advancePreviewMotion(motion, input, stats, bounds, delta) {
     const turnRate = 3.8 + Math.max(0, stats.turn) * 0.6;
     motion.heading = (motion.heading + input.turn * turnRate * delta + 2 * Math.PI) % (2 * Math.PI);
-    const speed = (64 + stats.speed * 17) * stats.speedMultiplier * (input.run ? 1.65 : 1);
+    const speed = previewWalkSpeed(stats.speed) * stats.speedMultiplier * (input.run ? RUN_MULTIPLIER : 1);
     const targetSpeed = speed * input.throttle;
     const acceleration = (7 + stats.acceleration * 2) * stats.accelerationMultiplier;
     const response = 1 - Math.exp(-(input.throttle ? acceleration : 7) * delta);

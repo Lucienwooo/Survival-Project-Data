@@ -31,3 +31,4 @@
 - 2026-11-30 [Survival-Project-Data] 人物預覽加入森林普通哥布林、角色遠攻圖集和四屬性鞋尾跡 | character-preview-battle.js、app.js (initializeEnhancementCharacterPreview)、images/preview-battle
 - 2026-11-30 [Survival-Project-Data] 修正防禦圖層、哥布林原始比例與近遠攻扣血 | app.js (initializeEnhancementCharacterPreview)、character-preview-battle.js、images/preview-battle
 - 2026-12-01 [Survival-Project-Data] 加入普角／高角切換、原生防禦與藍色查洛，區分八名角色的遠攻路徑 | app.js、character-preview-battle.js、data/character-preview-sprites.json
+- 2026-12-01 [Survival-Project-Data] 接上角色 HP、倒下與重生，套用移動近戰倍率並放寬畫布邊界 | app.js、character-preview-controls.js、character-preview-battle.js
