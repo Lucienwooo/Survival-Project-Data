@@ -4,12 +4,12 @@ const SPIRIT_STAGGER_MS = 500;
 const SPEED_FACTOR = 2 / 3;
 const COUNT_PER_ELEMENT = 3;
 const FIRST_GIANT_WAVE = 3;
-const SECOND_GIANT_WAVE = FIRST_GIANT_WAVE + 30;
-const GIANT_WAVE_INTERVAL = 100;
+const GIANT_WAVE_INTERVAL = 15;
 const MAX_GIANT_CHANCE = 0.05;
 const DIRECTIONS = 8;
 const FULL_TURN = Math.PI * 2;
 const STORAGE_KEY = "sp-field-spirit-animation";
+const GIANT_HISTORY_KEY = "sp-field-spirit-giant-history";
 const ASSETS = new URL("./images/preview-battle/", import.meta.url);
 
 export function spiritDirection(dx, dy) {
@@ -19,6 +19,11 @@ export function spiritDirection(dx, dy) {
 function initialPreference() {
     try { return localStorage.getItem(STORAGE_KEY) !== "off"; }
     catch { return true; }
+}
+
+function initialGiantHistory() {
+    try { return (localStorage.getItem(GIANT_HISTORY_KEY) ?? "").split(",").filter(Boolean).slice(-2); }
+    catch { return []; }
 }
 
 async function loadImage(url) {
@@ -50,15 +55,22 @@ async function loadImage(url) {
     return sheet;
 }
 
-function makeWave(atlas, width, height, waveNumber) {
-    const elements = Object.values(atlas.elements);
+function makeWave(atlas, width, height, waveNumber, giantHistory) {
+    const elements = Object.keys(atlas.elements);
     const count = elements.length * COUNT_PER_ELEMENT;
-    const giantWave = waveNumber === FIRST_GIANT_WAVE || waveNumber === SECOND_GIANT_WAVE ||
-        waveNumber % GIANT_WAVE_INTERVAL === 0;
-    const giantIndex = giantWave ? Math.floor(Math.random() * count) : -1;
+    const giantWave = waveNumber >= FIRST_GIANT_WAVE && (waveNumber - FIRST_GIANT_WAVE) % GIANT_WAVE_INTERVAL === 0;
+    let giantElement;
+    let giantIndex = -1;
+    if (giantWave) {
+        const [previous, latest] = giantHistory;
+        const eligible = previous === latest ? elements.filter(element => element !== latest) : elements;
+        giantElement = eligible[Math.floor(Math.random() * eligible.length)];
+        giantIndex = elements.indexOf(giantElement) * COUNT_PER_ELEMENT + Math.floor(Math.random() * COUNT_PER_ELEMENT);
+    }
 
-    return Array.from({ length: count }, (_, index) => {
-        const { movement, pickup } = elements[Math.floor(index / COUNT_PER_ELEMENT)];
+    const sprites = Array.from({ length: count }, (_, index) => {
+        const element = elements[Math.floor(index / COUNT_PER_ELEMENT)];
+        const { movement, pickup } = atlas.elements[element];
         let scale = 0.56 + Math.random() * 0.24;
         let giantRadius = 0;
         if (index === giantIndex) {
@@ -80,6 +92,7 @@ function makeWave(atlas, width, height, waveNumber) {
             phase: Math.floor(Math.random() * movement.frames.length / DIRECTIONS),
         };
     });
+    return { sprites, giantElement };
 }
 
 function frameRadius({ rect: [, , width, height], hotspot: [x, y] }) {
@@ -153,6 +166,7 @@ function initializeFieldSpirits() {
     let frame = 0;
     let generation = 0;
     let waveNumber = 0;
+    let giantHistory = initialGiantHistory();
     let assets;
     let width = 0;
     let height = 0;
@@ -212,7 +226,7 @@ function initializeFieldSpirits() {
             }
             endWave();
             sizeCanvas();
-            const sprites = makeWave(atlas, width, height, waveNumber + 1);
+            const { sprites, giantElement } = makeWave(atlas, width, height, waveNumber + 1, giantHistory);
             const disappearanceTimes = sprites.map(({ disappearance }) =>
                 disappearance.frames.length * disappearance.frameMs);
             const disappearanceMs = Math.max(...disappearanceTimes);
@@ -220,6 +234,7 @@ function initializeFieldSpirits() {
                 duration + index * SPIRIT_STAGGER_MS));
             const started = performance.now();
             let previous = started;
+            let pendingGiantElement = giantElement;
             canvas.hidden = false;
             raiseWave();
             waveNumber += 1;
@@ -238,6 +253,12 @@ function initializeFieldSpirits() {
                     const age = elapsed - index * SPIRIT_STAGGER_MS;
                     if (age < 0) break;
                     paintSpirit(context, image, sprite, age, Math.min(delta, age / 1000), width, height);
+                    if (pendingGiantElement && sprite.giantRadius && age < WAVE_DURATION + disappearanceTimes[index]) {
+                        giantHistory = [...giantHistory.slice(-1), pendingGiantElement];
+                        try { localStorage.setItem(GIANT_HISTORY_KEY, giantHistory.join(",")); }
+                        catch { }
+                        pendingGiantElement = undefined;
+                    }
                 }
                 frame = requestAnimationFrame(draw);
             }
