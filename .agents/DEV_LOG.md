@@ -26,3 +26,4 @@
 - 2026-11-25 [Survival-Project-Data] 修正 KB2 單鍵衝刺、連續轉向、放鍵滑行及防禦轉後退 | app.js (initializeEnhancementCharacterPreview), index.html
 - 2026-11-26 [Survival-Project-Data] 森林哥布林預設 120／155 HP，補齊 1–9 級英文裝備卡並驗證 648 張圖檔 | app.js (createComparisonState)、index.html、images (69 張 Level 大卡)
 - 2026-11-30 [Survival-Project-Data] 依裝備類型與等級重建特殊技能選單、發動率區間與最高檔上色 | app.js (appendSkillOptions、appendResourceOption)、equipment-skills.js、styles.css、Pages
+- 2026-11-30 [Survival-Project-Data] 修正技能選單疊層並恢復金卡九格閃光 | styles.css (catalog-card、gold-card-twinkle)、app.js (技能選單)

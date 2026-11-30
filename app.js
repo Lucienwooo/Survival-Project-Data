@@ -225,7 +225,12 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
         if (equipmentPickerDialog.open) closeEquipmentPicker();
         document.querySelectorAll(".character-picker-menu:not([hidden])").forEach((menu) => closeCharacterPicker(menu.closest(".compare-panel")));
-        document.querySelectorAll(".resource-select-control.is-open").forEach(closeResourceSelect);
+        const openSelect = document.querySelector(".resource-select-control.is-open");
+        if (openSelect) {
+            const focusedInside = openSelect.contains(document.activeElement);
+            closeResourceSelect(openSelect);
+            if (focusedInside) openSelect.querySelector(".resource-select-trigger").focus();
+        }
     }
     if (event.key === "/" && !sponsorDialog.open && !isTextEntry(event.target)) {
         event.preventDefault();
@@ -628,7 +633,7 @@ function appendSpecialSkillSelectors(list, card, firstSkills, secondSkills, leve
         select.addEventListener("change", () => {
             selection[key] = select.value;
             cardSkillSelections.set(String(card.id), selection);
-            renderCards();
+            if (skillOneFilter.value || skillTwoFilter.value) renderCards();
             renderCompareSlots();
         });
         item.append(select);
@@ -2722,10 +2727,6 @@ function enhanceResourceSelect(select) {
             else openResourceSelect(control);
         });
         trigger.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") {
-                closeResourceSelect(control);
-                return;
-            }
             if (!["ArrowDown", "Enter", " "].includes(event.key)) return;
             event.preventDefault();
             openResourceSelect(control);

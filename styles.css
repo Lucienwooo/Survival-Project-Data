@@ -366,7 +366,7 @@ button, select { color: inherit; }
 .character-equipment-toggle:disabled { cursor: default; opacity: 0.55; }
 .character-equipment-toggle.has-card { background: #fff; }
 .character-equipment-toggle.has-card { box-shadow: 0 0 0 1px #104163; }
-.character-equipment-toggle.has-card::before { position: absolute; inset: 0; z-index: 2; content: ""; background: url("./images/card_effects/images_global_card_out_line_l_bcard_gold_event_twingkle_mini.png") 0 0 / 900% 100% no-repeat; mix-blend-mode: screen; animation: mini-gold-card-twinkle 1.2s steps(8, end) infinite; pointer-events: none; }
+.character-equipment-toggle.has-card::before { position: absolute; inset: 0; z-index: 2; content: ""; background: url("./images/card_effects/images_global_card_out_line_l_bcard_gold_event_twingkle_mini.png") 0 0 / 900% 100% no-repeat; mix-blend-mode: screen; animation: mini-gold-card-twinkle 1.2s steps(9, jump-none) infinite; pointer-events: none; }
 .character-equipment-toggle.has-card::after { position: absolute; inset: 0; z-index: 1; content: ""; background: url("./images/card_effects/images_global_card_out_line_l_gold_n.png") center / 100% 100% no-repeat; pointer-events: none; }
 .character-equipment-toggle.is-applied { border-color: var(--acid); box-shadow: 0 0 0 1px #104163, inset 0 0 0 1px var(--acid); }
 .character-equipment-icon { width: 36px; height: 36px; object-fit: contain; }
@@ -416,6 +416,8 @@ button, select { color: inherit; }
 .resource-select-trigger:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .resource-select-menu { width: 100%; max-height: min(280px, 50vh); position: absolute; top: calc(100% + 3px); left: 0; z-index: 35; overflow-y: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38); }
 .resource-select-menu[hidden] { display: none; }
+.resource-select-control.is-open { z-index: 41; }
+.catalog-card:has(.resource-select-control.is-open), .filter-panel:has(.resource-select-control.is-open) { z-index: 40; }
 .resource-select-option { width: 100%; min-height: 32px; padding: 6px 8px; display: block; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 11px; text-align: left; }
 .skill-maximum { color: var(--skill-maximum); }
 .resource-select-option:hover, .resource-select-option:focus-visible, .resource-select-option[aria-selected="true"] { background: var(--surface-raised); }
@@ -504,7 +506,7 @@ button, select { color: inherit; }
     border: 1px solid #37463d;
     border-top: 3px solid var(--card-accent, var(--blue));
     box-shadow: 0 2px 5px rgba(23, 33, 28, 0.035);
-    animation: card-enter 280ms ease both;
+    animation: card-enter 280ms ease backwards;
     animation-delay: calc(var(--card-order, 0) * 15ms);
 }
 .catalog-card[data-tone="fire"] { --card-accent: #d45f49; }
@@ -532,7 +534,7 @@ button, select { color: inherit; }
 .card-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .gold-card-art::before, .gold-card-art::after { position: absolute; inset: 0; z-index: 2; content: ""; pointer-events: none; }
 .gold-card-art::before { background: url("./images/card_effects/images_global_card_out_line_l_gold_n365.png") center / 100% 100% no-repeat; }
-.gold-card-art::after { z-index: 3; background: url("./images/card_effects/images_global_card_out_line_l_bcard_gold_event_twingkle.png") 0 0 / 900% 100% no-repeat; mix-blend-mode: screen; animation: gold-card-twinkle 3.333333s steps(8, end) infinite; }
+.gold-card-art::after { z-index: 3; background: url("./images/card_effects/images_global_card_out_line_l_bcard_gold_event_twingkle.png") 0 0 / 900% 100% no-repeat; mix-blend-mode: screen; animation: gold-card-twinkle 3.333333s steps(9, jump-none) infinite; }
 @keyframes mini-gold-card-twinkle {
     0% { background-position: 0 0; opacity: 1; }
     16.666% { background-position: 100% 0; opacity: 1; }
