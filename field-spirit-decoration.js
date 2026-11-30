@@ -1,5 +1,6 @@
 const WAVE_INTERVAL = 15000;
 const WAVE_DURATION = 3000;
+const SPIRIT_STAGGER_MS = 500;
 const SPEED_FACTOR = 2 / 3;
 const COUNT_PER_ELEMENT = 3;
 const FIRST_GIANT_WAVE = 3;
@@ -212,8 +213,11 @@ function initializeFieldSpirits() {
             endWave();
             sizeCanvas();
             const sprites = makeWave(atlas, width, height, waveNumber + 1);
-            const disappearanceMs = Math.max(...sprites.map(({ disappearance }) =>
-                disappearance.frames.length * disappearance.frameMs));
+            const disappearanceTimes = sprites.map(({ disappearance }) =>
+                disappearance.frames.length * disappearance.frameMs);
+            const disappearanceMs = Math.max(...disappearanceTimes);
+            const waveEndMs = WAVE_DURATION + Math.max(...disappearanceTimes.map((duration, index) =>
+                duration + index * SPIRIT_STAGGER_MS));
             const started = performance.now();
             let previous = started;
             canvas.hidden = false;
@@ -222,7 +226,7 @@ function initializeFieldSpirits() {
             timer = window.setTimeout(startWave, WAVE_INTERVAL + disappearanceMs);
             function draw(now) {
                 const elapsed = Math.max(0, now - started);
-                if (elapsed >= WAVE_DURATION + disappearanceMs) {
+                if (elapsed >= waveEndMs) {
                     endWave();
                     return;
                 }
@@ -230,7 +234,11 @@ function initializeFieldSpirits() {
                 const delta = Math.max(0, Math.min((now - previous) / 1000, 0.05));
                 previous = now;
                 context.clearRect(0, 0, width, height);
-                for (const sprite of sprites) paintSpirit(context, image, sprite, elapsed, delta, width, height);
+                for (const [index, sprite] of sprites.entries()) {
+                    const age = elapsed - index * SPIRIT_STAGGER_MS;
+                    if (age < 0) break;
+                    paintSpirit(context, image, sprite, age, Math.min(delta, age / 1000), width, height);
+                }
                 frame = requestAnimationFrame(draw);
             }
             frame = requestAnimationFrame(draw);
