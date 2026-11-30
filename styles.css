@@ -187,7 +187,7 @@ button, select { color: inherit; }
 .character-preview-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; }
 .character-preview-heading h2 { margin: 0; font-size: 18px; }
 .enhancement-character-preview-hint { margin: 0; color: var(--muted); font-size: 11px; }
-.enhancement-character-preview { width: 100%; height: auto; aspect-ratio: 16 / 7; display: block; background-color: var(--deep); background-image: linear-gradient(rgba(118, 143, 128, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(118, 143, 128, 0.1) 1px, transparent 1px); background-size: 28px 28px; border: 1px solid var(--line); image-rendering: pixelated; }
+.enhancement-character-preview { width: 100%; height: auto; aspect-ratio: 16 / 7; display: block; background: var(--deep) url("./images/preview-battle/machi-forest.webp") center / cover no-repeat; border: 1px solid var(--line); image-rendering: pixelated; }
 .enhancement-character-preview:focus-visible { outline: 1px solid var(--acid); outline-offset: 2px; }
 .enhancement-character-preview-status { min-height: 15px; margin: 0; color: var(--muted); font-size: 11px; }
 #character-preview-tier-toggle { margin-left: auto; }
