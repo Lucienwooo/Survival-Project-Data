@@ -1,5 +1,5 @@
 // 1989/06/04
-import { createKB2Input, KB2_BUTTON } from "./character-preview-controls.js?v=2";
+import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=3";
 
@@ -1422,14 +1422,13 @@ async function initializeEnhancementCharacterPreview() {
     };
     const directionOrder = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
     const facingStep = 2 * Math.PI / directionOrder.length;
-    // Rates are local preview tuning until there is an original movement trace.
-    const accelerationRate = 12;
-    const dragRate = 6;
+    const attackBufferMs = 220;
+    const projectileSpeed = 390;
+    const projectileRange = 310;
+    const elementGlow = { 火: "#ffb66e", 水: "#8de7ff", 土: "#e7d184", 風: "#98efbb" };
     const kb2Input = createKB2Input();
     const thumbnailButtons = new Map();
     const assetVersion = "70";
-    // The atlas has poses only, so the preview shows them before the full attack interval ends.
-    const attackAnimationRatio = 0.30;
     let sprites = [];
     let baseSprites = [];
     let spritesById = new Map();
@@ -1441,12 +1440,16 @@ async function initializeEnhancementCharacterPreview() {
     let activeScale = 1;
     let movementBounds;
     let previewAction = "idle";
-    let heading = Math.PI / 2;
     let previewActionStartedAt = 0;
     let previewActionDuration = 0;
     let attackReadyAt = 0;
-    let currentPosition = { x: canvas.width / 2, y: canvas.height * 0.72 };
-    const velocity = { x: 0, y: 0 };
+    let attackReleaseAt = Infinity;
+    let attackFrames = [];
+    let queuedAttack = null;
+    let targetHitAt = -Infinity;
+    let practiceTarget;
+    let projectiles = [];
+    const motion = { x: 0, y: 0, vx: 0, vy: 0, heading: 0 };
     let animationFrameId = null;
     let previousTimestamp = 0;
     let selectionRequest = 0;
@@ -1484,8 +1487,9 @@ async function initializeEnhancementCharacterPreview() {
 
     const clearPressedInputs = () => {
         kb2Input.clear();
-        velocity.x = 0;
-        velocity.y = 0;
+        motion.vx = 0;
+        motion.vy = 0;
+        queuedAttack = null;
     };
 
     const loadImage = (source) => new Promise((resolve, reject) => {
@@ -1525,6 +1529,86 @@ async function initializeEnhancementCharacterPreview() {
         );
     };
 
+    const directionIndex = () => (
+        (Math.round(-motion.heading / facingStep) + directionOrder.length) % directionOrder.length
+    );
+
+    const releaseAttack = (timestamp, character) => {
+        const heading = -directionIndex() * facingStep;
+        const dx = Math.cos(heading);
+        const dy = Math.sin(heading);
+        if (previewAction === "attackMelee") {
+            const x = practiceTarget.x - motion.x;
+            const y = (practiceTarget.y - motion.y) / PREVIEW_DEPTH;
+            const distance = Math.hypot(x, y);
+            const reach = Math.max(64, activeScale * 94);
+            if (distance <= reach && x * dx + y * dy >= distance * 0.58) targetHitAt = timestamp;
+        } else {
+            const offset = 15 * activeScale;
+            projectiles.push({
+                x: motion.x + dx * offset,
+                y: motion.y + dy * offset * PREVIEW_DEPTH,
+                dx, dy, distance: 0, color: elementGlow[character.element] ?? "#fff1b3"
+            });
+        }
+    };
+
+    const advanceProjectiles = (timestamp, delta) => {
+        projectiles = projectiles.filter((shot) => {
+            const x = practiceTarget.x - shot.x;
+            const y = (practiceTarget.y - shot.y) / PREVIEW_DEPTH;
+            const along = x * shot.dx + y * shot.dy;
+            const across = Math.abs(x * shot.dy - y * shot.dx);
+            const next = Math.min(projectileRange, shot.distance + projectileSpeed * delta);
+            if (across < 14 && along >= shot.distance - 10 && along <= next + 10) {
+                targetHitAt = timestamp;
+                return false;
+            }
+            shot.distance = next;
+            return next < projectileRange;
+        });
+    };
+
+    const drawTarget = (timestamp) => {
+        const { x, y } = practiceTarget;
+        const hit = Math.max(0, 1 - (timestamp - targetHitAt) / 240);
+        context.fillStyle = "#0a100a";
+        context.fillRect(x - 11, y + 5, 22, 5);
+        context.fillStyle = "#785e3c";
+        context.fillRect(x - 2, y - 12, 4, 20);
+        context.beginPath();
+        context.ellipse(x, y - 11, 11, 13, 0, 0, Math.PI * 2);
+        context.fillStyle = hit ? "#f5d68a" : "#9f7c4d";
+        context.fill();
+        context.lineWidth = 2;
+        context.strokeStyle = "#4d3c27";
+        context.stroke();
+        context.beginPath();
+        context.ellipse(x, y - 11, 5, 6, 0, 0, Math.PI * 2);
+        context.stroke();
+        if (hit) {
+            context.fillStyle = "rgba(255,234,148," + hit + ")";
+            context.fillRect(x - 16, y - 12, 4, 2);
+            context.fillRect(x + 12, y - 18, 4, 2);
+            context.fillRect(x - 1, y - 29, 2, 4);
+        }
+    };
+
+    const drawProjectiles = () => {
+        for (const shot of projectiles) {
+            const x = shot.x + shot.dx * shot.distance;
+            const y = shot.y + shot.dy * shot.distance * PREVIEW_DEPTH - 11;
+            context.beginPath();
+            context.moveTo(x - shot.dx * 13, y - shot.dy * 13 * PREVIEW_DEPTH);
+            context.lineTo(x, y);
+            context.lineWidth = 3;
+            context.strokeStyle = shot.color;
+            context.stroke();
+            context.fillStyle = "#fff3d7";
+            context.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
+        }
+    };
+
     const renderFrame = (timestamp) => {
         animationFrameId = null;
         if (panel.hidden || !activeSprite || !activeSheet) return;
@@ -1532,71 +1616,75 @@ async function initializeEnhancementCharacterPreview() {
         const delta = previousTimestamp ? Math.min((timestamp - previousTimestamp) / 1000, 0.05) : 0;
         previousTimestamp = timestamp;
         const input = kb2Input.takeFrame();
-        const turnBonus = getAppliedCharacterStatBonus("turn_speed", 0, (slot) => slot === "armor");
-        const turnInterval = Math.max(35, 210 / Math.max(0.2, previewCharacter().turnSpeed * (1 + turnBonus / 100)));
-        heading = (heading + input.x * facingStep * delta * 1000 / turnInterval) % (2 * Math.PI);
-        const facingIndex = (Math.round(-heading / facingStep) + directionOrder.length) % directionOrder.length;
-        const direction = directionOrder[facingIndex];
+        const character = previewCharacter();
+
+        advanceProjectiles(timestamp, delta);
+        if (timestamp >= attackReleaseAt) {
+            releaseAttack(timestamp, character);
+            attackReleaseAt = Infinity;
+        }
         if (previewAction !== "idle" && timestamp >= previewActionStartedAt + previewActionDuration) {
             previewAction = "idle";
         }
         if (input.buttons & KB2_BUTTON.block) startAction("defense", timestamp);
-        if (input.buttons & KB2_BUTTON.melee) startAction("attackMelee", timestamp);
-        if (input.buttons & KB2_BUTTON.ranged) startAction("attackRanged", timestamp);
+        if (input.buttons & (KB2_BUTTON.melee | KB2_BUTTON.ranged)) {
+            queuedAttack = {
+                kind: input.buttons & KB2_BUTTON.melee ? "attackMelee" : "attackRanged",
+                expires: timestamp + attackBufferMs
+            };
+        }
+        if (queuedAttack && timestamp > queuedAttack.expires) queuedAttack = null;
+        if (queuedAttack && startAction(queuedAttack.kind, timestamp)) queuedAttack = null;
 
         const guarding = previewAction === "defense";
-        const forward = !guarding && (input.y < 0 || input.run);
-        const reverse = !guarding && !forward && input.blockHeld;
-        const running = forward && input.run;
+        const attacking = previewAction === "attackMelee" || previewAction === "attackRanged";
+        const forward = !guarding && !attacking && (input.y < 0 || input.run);
+        const reverse = !guarding && !attacking && !forward && input.blockHeld;
+        const running = forward && Boolean(input.run);
         const moving = forward || reverse;
-        const movementBonus = moving ? getAppliedCharacterStatBonus("max_speed", 0, (slot) => slot === "armor") : 0;
-        const speed = 150 * Math.max(0.2, 1 + movementBonus / 100);
-        const targetSpeed = running ? speed * 1.5 : forward ? speed : reverse ? -speed : 0;
-        const response = 1 - Math.exp(-(moving ? accelerationRate : dragRate) * delta);
-        velocity.x += (Math.cos(heading) * targetSpeed - velocity.x) * response;
-        velocity.y += (Math.sin(heading) * targetSpeed - velocity.y) * response;
-        currentPosition.x += velocity.x * delta;
-        currentPosition.y += velocity.y * delta;
+        const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
+        const turn = attacking ? 0 : input.x;
+        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running }, {
+            speed: character.maxSpeed,
+            speedMultiplier: moving ? multiplier("max_speed") : 1,
+            acceleration: character.acceleration,
+            accelerationMultiplier: moving ? multiplier("acceleration") : 1,
+            turn: character.turnSpeed * (turn ? multiplier("turn_speed") : 1)
+        }, movementBounds, delta);
 
+        const direction = directionOrder[directionIndex()];
         const movementAction = reverse ? "backoff" : running ? "run" : "walk";
         const actionName = moving && previewAction === "idle" ? movementAction : previewAction;
-        // Keep the neutral pose for guard until its original frames are verified.
         const visualAction = guarding ? "idle" : actionName === "backoff" ? "walk" : actionName;
-        const actionFrames = activeSprite.actions?.[visualAction]?.[direction]
+        const actionFrames = attacking ? attackFrames : (
+            activeSprite.actions?.[visualAction]?.[direction]
             || spritesManifest.actions[visualAction]?.[direction]
             || activeSprite.actions?.idle?.[direction]
-            || spritesManifest.actions.idle[direction];
-        const oneShotAction = actionName === "attackMelee" || actionName === "attackRanged";
-        const animationClock = oneShotAction ? Math.max(0, timestamp - previewActionStartedAt) : timestamp;
+            || spritesManifest.actions.idle[direction]
+        );
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
-        const rawFrameIndex = Math.floor(oneShotAction
-            ? animationClock * actionFrames.length / previewActionDuration
-            : animationClock * frameRate / 1000);
-        const animationIndex = oneShotAction
-            ? Math.min(actionFrames.length - 1, rawFrameIndex)
-            : guarding ? 0 : rawFrameIndex % actionFrames.length;
-        const frame = activeSprite.frames[actionFrames[animationIndex]];
-        const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] = frame;
-        const scale = activeScale;
-        const x = Math.min(movementBounds.maxX, Math.max(movementBounds.minX, currentPosition.x));
-        const y = Math.min(movementBounds.maxY, Math.max(movementBounds.minY, currentPosition.y));
-        if (x !== currentPosition.x) velocity.x = 0;
-        if (y !== currentPosition.y) velocity.y = 0;
-        currentPosition = { x, y };
+        const elapsed = timestamp - previewActionStartedAt;
+        const animationIndex = attacking
+            ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
+            : guarding ? 0 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
+        const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
+            activeSprite.frames[actionFrames[animationIndex]];
 
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.imageSmoothingEnabled = false;
+        drawTarget(timestamp);
         context.drawImage(
             activeSheet,
             sourceX,
             sourceY,
             sourceWidth,
             sourceHeight,
-            Math.round(currentPosition.x - anchorX * scale),
-            Math.round(currentPosition.y - anchorY * scale),
-            Math.round(sourceWidth * scale),
-            Math.round(sourceHeight * scale)
+            Math.round(motion.x - anchorX * activeScale),
+            Math.round(motion.y - anchorY * activeScale),
+            Math.round(sourceWidth * activeScale),
+            Math.round(sourceHeight * activeScale)
         );
+        drawProjectiles();
         updateStatus(actionName, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -1616,6 +1704,7 @@ async function initializeEnhancementCharacterPreview() {
 
     const selectSprite = async (sprite, button) => {
         const requestId = ++selectionRequest;
+        previousStatus = undefined;
         clearPressedInputs();
         roster.querySelectorAll(".character-preview-option").forEach((option) => {
             option.setAttribute("aria-pressed", String(option === button));
@@ -1640,11 +1729,13 @@ async function initializeEnhancementCharacterPreview() {
                 minY: top * activeScale + 8, maxY: canvas.height - bottom * activeScale - 8
             };
             previewAction = "idle";
-            heading = Math.PI / 2;
-            currentPosition = {
-                x: (movementBounds.minX + movementBounds.maxX) / 2,
-                y: (movementBounds.minY + movementBounds.maxY) / 2
-            };
+            attackReleaseAt = Infinity;
+            projectiles = [];
+            targetHitAt = -Infinity;
+            motion.heading = 0;
+            motion.x = (movementBounds.minX + movementBounds.maxX) / 2;
+            motion.y = (movementBounds.minY + movementBounds.maxY) / 2;
+            practiceTarget = { x: motion.x + 56, y: motion.y };
             canvas.focus({ preventScroll: true });
             syncAnimation();
         } catch (error) {
@@ -1679,19 +1770,27 @@ async function initializeEnhancementCharacterPreview() {
     });
 
     const startAction = (action, timestamp) => {
-        if (action !== "defense" && !activeSprite.actions?.[action]) return;
-        if (previewAction !== "idle" && timestamp < previewActionStartedAt + previewActionDuration) return;
-        if (action !== "defense" && timestamp < attackReadyAt) return;
+        if (previewAction !== "idle") return false;
+        const guarding = action === "defense";
+        const direction = directionOrder[directionIndex()];
+        const poses = activeSprite.actions?.[action]?.[direction];
+        if (!guarding && (!poses || timestamp < attackReadyAt)) return false;
         previewAction = action;
         previewActionStartedAt = timestamp;
-        if (action === "defense") {
+        if (guarding) {
             previewActionDuration = 700 * Math.max(0.2, 1 + getAppliedCharacterStatBonus("defense_time", 0) / 100);
-        } else {
-            const type = action === "attackRanged" ? "ranged" : "melee";
-            const interval = calculateCharacterAttackInterval(previewCharacter(), type, 0) * 1000;
-            previewActionDuration = interval * attackAnimationRatio;
-            attackReadyAt = timestamp + interval;
+            return true;
         }
+        const melee = action === "attackMelee";
+        const type = melee ? "melee" : "ranged";
+        const interval = calculateCharacterAttackInterval(previewCharacter(), type, 0) * 1000;
+        // Two atlas banks immediately before the melee strike contain its windup poses.
+        attackFrames = melee ? [poses[0] - 16, poses[0] - 8, ...poses] : poses;
+        previewActionDuration = Math.min(melee ? 760 : 660,
+            Math.max(melee ? 360 : 320, interval * (melee ? 0.45 : 0.36)));
+        attackReleaseAt = timestamp + previewActionDuration * (2 / attackFrames.length);
+        attackReadyAt = timestamp + Math.max(interval, previewActionDuration);
+        return true;
     };
 
     document.addEventListener("keydown", (event) => {

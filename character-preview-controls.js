@@ -42,3 +42,25 @@ export function createKB2Input() {
         }
     };
 }
+
+
+// Project world motion onto the shallower vertical axis of the preview.
+export const PREVIEW_DEPTH = 0.64;
+
+export function advancePreviewMotion(motion, input, stats, bounds, delta) {
+    const turnRate = 3.8 + Math.max(0, stats.turn) * 0.6;
+    motion.heading = (motion.heading + input.turn * turnRate * delta + 2 * Math.PI) % (2 * Math.PI);
+    const speed = (64 + stats.speed * 17) * stats.speedMultiplier * (input.run ? 1.65 : 1);
+    const targetSpeed = speed * input.throttle;
+    const acceleration = (7 + stats.acceleration * 2) * stats.accelerationMultiplier;
+    const response = 1 - Math.exp(-(input.throttle ? acceleration : 7) * delta);
+    motion.vx += (Math.cos(motion.heading) * targetSpeed - motion.vx) * response;
+    motion.vy += (Math.sin(motion.heading) * targetSpeed * PREVIEW_DEPTH - motion.vy) * response;
+
+    const x = motion.x + motion.vx * delta;
+    const y = motion.y + motion.vy * delta;
+    motion.x = Math.min(bounds.maxX, Math.max(bounds.minX, x));
+    motion.y = Math.min(bounds.maxY, Math.max(bounds.minY, y));
+    if (motion.x !== x) motion.vx = 0;
+    if (motion.y !== y) motion.vy = 0;
+}
