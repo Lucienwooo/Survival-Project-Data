@@ -250,12 +250,14 @@ function initializeFieldSpirits() {
         }
     }
 
-    function syncSetting() {
+    function syncSetting({ startNow = false } = {}) {
         toggle.setAttribute("aria-pressed", String(enabled));
         clearTimeout(timer);
         generation += 1;
         endWave();
-        if (enabled) timer = window.setTimeout(startWave, WAVE_INTERVAL);
+        if (!enabled) return;
+        if (startNow) void startWave();
+        else timer = window.setTimeout(startWave, WAVE_INTERVAL);
     }
 
     toggle.addEventListener("click", () => {
@@ -267,7 +269,7 @@ function initializeFieldSpirits() {
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) endWave();
     });
-    syncSetting();
+    syncSetting({ startNow: true });
 }
 
 initializeFieldSpirits();
