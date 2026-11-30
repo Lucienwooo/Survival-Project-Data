@@ -1,4 +1,4 @@
-import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=4";
+import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=5";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
@@ -8,18 +8,24 @@ export const PLAYER_RECOVERY_MS = 2200;
 const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
 const SHOT_FRAME_MS = 45;
+const IMPACT_FRAME_MS = 34;
 const GOBLIN_REACH = 108;
 const DEFAULT_RANGED = { range: 310, speed: 390 };
+// These light sprites include a dark matte. Blend them into the scene,
+// while leaving opaque projectiles, mines, and characters on source-over.
+const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 13, 14, 15, 17, 18, 19, 20, 21]);
 const SPECIAL_RANGED = {
     7: { range: 176, speed: 410, release: 0.48 },
     8: { range: 230, speed: 300, release: 0.76, arc: 45 },
     10: { release: 0.64 },
     11: { range: 250, speed: 270, release: 0.59, steering: 3.4 },
     12: { range: 106, release: 0.68, armingMs: 145, lifetimeMs: 950, radius: 28 },
+    20: { range: 230, speed: 300, release: 0.76 },
+    23: { range: 250, speed: 270, release: 0.59, arc: 45 },
 };
 
 function rangedProfile(character) {
-    return SPECIAL_RANGED[(character - 1) % 12 + 1] ?? DEFAULT_RANGED;
+    return SPECIAL_RANGED[character] ?? SPECIAL_RANGED[(character - 1) % 12 + 1] ?? DEFAULT_RANGED;
 }
 
 export function rangedReleaseFraction(character, frameCount) {
@@ -42,7 +48,7 @@ function directionOf(dx, dy) {
     return (Math.round(-Math.atan2(dy / PREVIEW_DEPTH, dx) / DIRECTION_STEP) + 8) % 8;
 }
 
-export function createPreviewBattle(context, sheet, atlas) {
+export function createPreviewBattle(context, sheet, atlas, floor, meleeSheet) {
     const goblin = { x: context.canvas.width * 0.72, y: 0, facing: 4, scale: 1, hp: GOBLIN_MAX_HP };
     let defeatedAt = -Infinity;
     let playerHp = 0;
@@ -57,11 +63,19 @@ export function createPreviewBattle(context, sheet, atlas) {
     let impacts = [];
     let footsteps = [];
 
-    function drawFrame(frame, x, y, scale) {
+    function drawFrame(frame, x, y, scale, image = sheet) {
         const [left, top, width, height, anchorX, anchorY] = frame;
-        context.drawImage(sheet, left, top, width, height,
+        context.drawImage(image, left, top, width, height,
             Math.round(x - anchorX * scale), Math.round(y - anchorY * scale),
             Math.round(width * scale), Math.round(height * scale));
+    }
+
+    function drawBackground() {
+        const { width, height } = context.canvas;
+        const scale = Math.max(width / floor.naturalWidth, height / floor.naturalHeight);
+        const floorWidth = floor.naturalWidth * scale;
+        const floorHeight = floor.naturalHeight * scale;
+        context.drawImage(floor, (width - floorWidth) / 2, (height - floorHeight) / 2, floorWidth, floorHeight);
     }
 
     function reset(y, scale, maxHp) {
@@ -99,7 +113,12 @@ export function createPreviewBattle(context, sheet, atlas) {
         if (right < x + goblinLeft || left > x + goblinRight
             || bottom < y + goblinTop || top > y + goblinBottom) return false;
         hitGoblin(timestamp, damage);
+        addImpact(timestamp, atlas.meleeImpacts[character], meleeSheet);
         return true;
+    }
+
+    function addImpact(timestamp, frames, image = sheet) {
+        if (frames?.length) impacts.push({ startedAt: timestamp, frames, image });
     }
 
     function fire(timestamp, motion, facing, character, scale, damage, speedMultiplier = 1) {
@@ -115,6 +134,7 @@ export function createPreviewBattle(context, sheet, atlas) {
         projectiles.push({
             x, y, originX: x, originY: y, angle, drawAngle: angle, distance: 0,
             createdAt: timestamp, damage, rules, scale, speedMultiplier, ...profile,
+            glow: GLOW_PROJECTILES.has(character),
         });
     }
 
@@ -132,7 +152,7 @@ export function createPreviewBattle(context, sheet, atlas) {
                     const y = (goblin.y - shot.y) / shot.scale;
                     if (x >= left && x <= right && y >= top && y <= bottom) {
                         hitGoblin(timestamp, shot.damage);
-                        impacts.push({ startedAt: timestamp, frames: shot.impact });
+                        addImpact(timestamp, shot.impact);
                         shot.hit = true;
                     }
                 }
@@ -163,14 +183,14 @@ export function createPreviewBattle(context, sheet, atlas) {
             const radius = (rules.radius ?? 19) * goblin.scale;
             if (goblin.hp && segmentHits(shot.x, shot.y, nextX, nextY, goblin.x, goblin.y, radius)) {
                 hitGoblin(timestamp, shot.damage);
-                impacts.push({ startedAt: timestamp, frames: shot.impact });
+                addImpact(timestamp, shot.impact);
                 return false;
             }
             shot.x = nextX;
             shot.y = nextY;
             return Boolean(rules.armingMs) || shot.distance < rules.range;
         });
-        impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * 34);
+        impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * IMPACT_FRAME_MS);
         damageLabels = damageLabels.filter(({ startedAt }) => timestamp - startedAt < 720);
     }
 
@@ -239,17 +259,22 @@ export function createPreviewBattle(context, sheet, atlas) {
     function drawEffects(timestamp, motion, guardCharacter) {
         for (const shot of projectiles) {
             const timeIndex = Math.floor((timestamp - shot.createdAt) / SHOT_FRAME_MS);
+            // Tornado sheets repeat six travel poses. The final three frames are a separate end pose.
+            const repeat = shot.shot.length === 40 ? 6 : shot.shot.length;
             const index = shot.shot.length === 16
                 ? (Math.round(-shot.drawAngle * 16 / TAU) + 16) % 16
-                : timeIndex % shot.shot.length;
+                : timeIndex % repeat;
             const frame = shot.shot[index];
+            context.globalCompositeOperation = shot.glow ? "screen" : "source-over";
             if (shot.areaFrames) drawFrame(frame, shot.x, shot.y, shot.scale);
             else drawFrame(frame, shot.x, shot.y - 9, Math.min(0.82, 64 / Math.max(frame[2], frame[3])));
         }
+        context.globalCompositeOperation = "screen";
         for (const impact of impacts) {
-            const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / 34)];
-            drawFrame(frame, goblin.x, goblin.y - 8, Math.min(0.7, 104 / Math.max(frame[2], frame[3])));
+            const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / IMPACT_FRAME_MS)];
+            drawFrame(frame, goblin.x, goblin.y - 8, Math.min(0.7, 104 / Math.max(frame[2], frame[3])), impact.image);
         }
+        context.globalCompositeOperation = "source-over";
         const guardFrames = atlas.guards[guardCharacter];
         const guardFrame = guardFrames?.[Math.floor((timestamp - guardAt) / 82)];
         if (guardFrame) drawFrame(guardFrame, motion.x, motion.y - 2, goblin.scale);
@@ -290,7 +315,7 @@ export function createPreviewBattle(context, sheet, atlas) {
     }
 
     return {
-        reset, melee, fire, step, drawGround, drawGoblin, drawEffects,
+        reset, melee, fire, step, drawBackground, drawGround, drawGoblin, drawEffects,
         get y() { return goblin.y; },
         get playerHp() { return playerHp; },
         get playerMaxHp() { return playerMaxHp; },

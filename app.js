@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=5";
+import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=6";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=2";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
 
@@ -1661,8 +1661,8 @@ async function initializeEnhancementCharacterPreview() {
         const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
             activeSprite.frames[actionFrames[animationIndex]];
 
-        context.clearRect(0, 0, canvas.width, canvas.height);
         context.imageSmoothingEnabled = false;
+        battle.drawBackground();
         const loadout = comparisonStates[0];
         const boots = loadout.equipmentApplied.armor && loadout.slots.armor?.card;
         const bootElement = boots && boots.art_subtype === "boots" && moving
@@ -1700,15 +1700,17 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=3", import.meta.url);
+            const manifest = new URL(battleAssetPath + ".json?v=4", import.meta.url);
             Promise.all([
                 loadImage(battleAssetPath + ".webp", "2"),
+                loadImage("./images/preview-battle/machi-forest.webp", "1"),
+                loadImage("./images/preview-battle/forest-melee.webp", "1"),
                 fetch(manifest).then((response) => {
                     if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
                     return response.json();
                 })
-            ]).then(([sheet, atlas]) => {
-                battle = createPreviewBattle(context, sheet, atlas);
+            ]).then(([sheet, floor, meleeSheet, atlas]) => {
+                battle = createPreviewBattle(context, sheet, atlas, floor, meleeSheet);
                 battle.reset(motion.y, activeScale, previewCharacter().hp);
                 syncAnimation();
             }).catch((error) => {
