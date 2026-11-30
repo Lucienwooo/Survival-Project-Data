@@ -7,11 +7,13 @@ const GOBLIN_MELEE_DAMAGE = 24;
 export const PLAYER_RECOVERY_MS = 2200;
 const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
+const SHOT_FRAME_MS = 45;
 const GOBLIN_REACH = 108;
 const DEFAULT_RANGED = { range: 310, speed: 390 };
 const SPECIAL_RANGED = {
     7: { range: 176, speed: 410, release: 0.48 },
     8: { range: 230, speed: 300, release: 0.76, arc: 45 },
+    10: { release: 0.64 },
     11: { range: 250, speed: 270, release: 0.59, steering: 3.4 },
     12: { range: 106, release: 0.68, armingMs: 145, lifetimeMs: 950, radius: 28 },
 };
@@ -100,19 +102,19 @@ export function createPreviewBattle(context, sheet, atlas) {
         return true;
     }
 
-    function fire(timestamp, motion, facing, character, scale, damage) {
+    function fire(timestamp, motion, facing, character, scale, damage, speedMultiplier = 1) {
         const profile = atlas.projectiles[character];
         if (!profile) return;
         const angle = -facing * DIRECTION_STEP;
         const dx = Math.cos(angle);
         const dy = Math.sin(angle);
         const rules = rangedProfile(character);
-        const offset = rules.armingMs ? rules.range : 15 * scale;
+        const offset = profile.areaFrames ? 0 : rules.armingMs ? rules.range : 15 * scale;
         const x = motion.x + dx * offset;
         const y = motion.y + dy * offset * PREVIEW_DEPTH;
         projectiles.push({
-            x, y, originX: x, originY: y, angle, facing, distance: 0,
-            createdAt: timestamp, damage, rules, ...profile,
+            x, y, originX: x, originY: y, angle, drawAngle: angle, distance: 0,
+            createdAt: timestamp, damage, rules, scale, speedMultiplier, ...profile,
         });
     }
 
@@ -120,13 +122,29 @@ export function createPreviewBattle(context, sheet, atlas) {
         projectiles = projectiles.filter((shot) => {
             const { rules, createdAt } = shot;
             const age = timestamp - createdAt;
+            if (shot.areaFrames) {
+                const index = Math.floor(age / SHOT_FRAME_MS);
+                if (index >= shot.shot.length) return false;
+                const area = shot.areaFrames[index];
+                if (area && goblin.hp && !shot.hit) {
+                    const [left, top, right, bottom] = area;
+                    const x = (goblin.x - shot.x) / shot.scale;
+                    const y = (goblin.y - shot.y) / shot.scale;
+                    if (x >= left && x <= right && y >= top && y <= bottom) {
+                        hitGoblin(timestamp, shot.damage);
+                        impacts.push({ startedAt: timestamp, frames: shot.impact });
+                        shot.hit = true;
+                    }
+                }
+                return true;
+            }
             let nextX = shot.x;
             let nextY = shot.y;
             if (rules.armingMs) {
                 if (age >= rules.lifetimeMs) return false;
                 if (age < rules.armingMs) return true;
             } else {
-                const distance = Math.min(rules.range - shot.distance, rules.speed * delta);
+                const distance = Math.min(rules.range - shot.distance, rules.speed * shot.speedMultiplier * delta);
                 shot.distance += distance;
                 if (rules.arc) {
                     const offset = Math.sin(Math.PI * shot.distance / rules.range) * rules.arc;
@@ -134,9 +152,10 @@ export function createPreviewBattle(context, sheet, atlas) {
                     const dy = Math.sin(shot.angle);
                     nextX = shot.originX + dx * shot.distance - dy * offset;
                     nextY = shot.originY + (dy * shot.distance + dx * offset) * PREVIEW_DEPTH;
-                    if (distance > 0) shot.facing = directionOf(nextX - shot.x, nextY - shot.y);
+                    if (distance > 0) shot.drawAngle = Math.atan2((nextY - shot.y) / PREVIEW_DEPTH, nextX - shot.x);
                 } else {
                     shot.angle += (rules.steering || 0) * turn * delta;
+                    shot.drawAngle = shot.angle;
                     nextX += Math.cos(shot.angle) * distance;
                     nextY += Math.sin(shot.angle) * distance * PREVIEW_DEPTH;
                 }
@@ -219,11 +238,13 @@ export function createPreviewBattle(context, sheet, atlas) {
 
     function drawEffects(timestamp, motion, guardCharacter) {
         for (const shot of projectiles) {
-            const timeIndex = Math.floor((timestamp - shot.createdAt) / 45);
-            const index = shot.shot.length === 16 ? shot.facing * 2 + timeIndex % 2 : timeIndex % shot.shot.length;
+            const timeIndex = Math.floor((timestamp - shot.createdAt) / SHOT_FRAME_MS);
+            const index = shot.shot.length === 16
+                ? (Math.round(-shot.drawAngle * 16 / TAU) + 16) % 16
+                : timeIndex % shot.shot.length;
             const frame = shot.shot[index];
-            drawFrame(frame, shot.x, shot.y - 9,
-                Math.min(0.82, 64 / Math.max(frame[2], frame[3])));
+            if (shot.areaFrames) drawFrame(frame, shot.x, shot.y, shot.scale);
+            else drawFrame(frame, shot.x, shot.y - 9, Math.min(0.82, 64 / Math.max(frame[2], frame[3])));
         }
         for (const impact of impacts) {
             const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / 34)];

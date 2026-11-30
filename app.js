@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=4";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=4";
+import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=5";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
 
@@ -79,6 +79,17 @@ const characters = [
     { name: "Lucy", element: "水", hp: 456, mp: 496, bp: 432, melee: [26, 28], ranged: [23, 25], meleeSpeed: 1.47, rangedSpeed: 1.57, turnSpeed: 3, maxSpeed: 2, acceleration: 4 },
     { name: "Will", element: "風", hp: 396, mp: 601, bp: 561, melee: [32, 35], ranged: [12, 15], meleeSpeed: 1.31, rangedSpeed: 2.43, turnSpeed: 2, maxSpeed: 3, acceleration: 3 }
 ].map((character, index) => ({ ...character, id: index + 1 }));
+const previewPets = [
+    ["slime_green", "綠史萊姆", "回復 HP 100，等待 26 秒、持續 4 秒，並回收場地精靈。"],
+    ["slime_purple", "紫史萊姆", "回復 MP 88 與 HP 52，等待 25 秒、持續 4 秒，並回收場地精靈。"],
+    ["slime_blue", "藍史萊姆", "回復 BP 108、HP 72 與 MP 30，等待 23 秒、持續 3 秒，並回收場地精靈。"],
+    ["santa_pet", "聖誕老人", "讓角色隱形 2 秒，等待 14.5 秒，並回收場地精靈。"],
+    ["skull_mage", "骷髏法師"], ["goblin_shaman", "哥布林法師"], ["magma_golem", "地獄火魔"],
+    ["stone_golem", "石魔"], ["dog", "米格魯"], ["fire_dragon", "火龍"], ["pig", "花豬"],
+    ["penguin", "魔法企鵝"], ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"],
+    ["angel_slime_green", "天使綠史萊姆"], ["angel_slime_purple", "天使紫史萊姆"],
+    ["angel_slime_blue", "天使藍史萊姆"]
+].map(([id, name, description]) => ({ id, name, description }));
 const comparisonStates = [createComparisonState()];
 const searchInput = document.querySelector("#search-input");
 const elementFilter = document.querySelector("#filter-element");
@@ -1211,7 +1222,8 @@ function createComparisonState() {
         heroGoblinHp: 155,
         locked: false,
         equipmentApplied: { magic: false, weapon: false, armor: false },
-        slots: { magic: null, weapon: null, armor: null }
+        slots: { magic: null, weapon: null, armor: null },
+        pet: null
     };
 }
 
@@ -1398,6 +1410,7 @@ async function initializeEnhancementCharacterPreview() {
     const status = document.querySelector("#enhancement-character-preview-status");
     const roster = document.querySelector("#character-preview-roster");
     const rosterCount = document.querySelector("#character-preview-roster-count");
+    const guardButton = document.querySelector("#character-preview-guard");
     const tierToggle = document.querySelector("#character-preview-tier-toggle");
     const alternateColorToggle = document.querySelector("#character-preview-alternate-toggle");
     if (!panel || !canvas || !status || !roster || !rosterCount || !tierToggle || !alternateColorToggle) {
@@ -1449,7 +1462,9 @@ async function initializeEnhancementCharacterPreview() {
     let attackFrames = [];
     let attackDamage = 0;
     let meleeLanded = false;
-    let queuedAttack = null;
+    let queuedAction = null;
+    let guardRequested = false;
+    let shotSpeedMultiplier = 1;
     let battle = null;
     let battleLoading = false;
     const motion = { x: 0, y: 0, vx: 0, vy: 0, heading: 0 };
@@ -1490,9 +1505,10 @@ async function initializeEnhancementCharacterPreview() {
 
     const clearPressedInputs = () => {
         kb2Input.clear();
+        guardRequested = false;
         motion.vx = 0;
         motion.vy = 0;
-        queuedAttack = null;
+        queuedAction = null;
     };
 
     const resetPreviewFight = () => {
@@ -1561,21 +1577,23 @@ async function initializeEnhancementCharacterPreview() {
 
         const spriteNumber = characterNumber(activeSprite);
         if (timestamp >= attackReleaseAt) {
-            battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage);
+            battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage, shotSpeedMultiplier);
             attackReleaseAt = Infinity;
         }
         if (previewAction !== "idle" && previewAction !== "defeated" && timestamp >= previewActionStartedAt + previewActionDuration) {
             previewAction = "idle";
         }
-        if (input.buttons & KB2_BUTTON.block) startAction("defense", timestamp);
-        if (input.buttons & (KB2_BUTTON.melee | KB2_BUTTON.ranged)) {
-            queuedAttack = {
+        if (guardRequested || (input.buttons & KB2_BUTTON.block)) {
+            guardRequested = false;
+            queuedAction = { kind: "defense", expires: Math.max(timestamp, previewActionStartedAt + previewActionDuration) + attackBufferMs };
+        } else if (input.buttons & (KB2_BUTTON.melee | KB2_BUTTON.ranged)) {
+            queuedAction = {
                 kind: input.buttons & KB2_BUTTON.melee ? "attackMelee" : "attackRanged",
                 expires: timestamp + attackBufferMs
             };
         }
-        if (queuedAttack && timestamp > queuedAttack.expires) queuedAttack = null;
-        if (queuedAttack && startAction(queuedAttack.kind, timestamp)) queuedAttack = null;
+        if (queuedAction && timestamp > queuedAction.expires) queuedAction = null;
+        if (queuedAction && startAction(queuedAction.kind, timestamp)) queuedAction = null;
 
         const guarding = previewAction === "defense";
         const attacking = previewAction === "attackMelee" || previewAction === "attackRanged";
@@ -1606,7 +1624,7 @@ async function initializeEnhancementCharacterPreview() {
             previewActionStartedAt = timestamp;
             previewActionDuration = 310;
             attackReleaseAt = Infinity;
-            queuedAttack = null;
+            queuedAction = null;
             const away = Math.atan2((motion.y - battle.y) / PREVIEW_DEPTH, motion.x - canvas.width * 0.72);
             motion.vx = Math.cos(away) * 68;
             motion.vy = Math.sin(away) * PREVIEW_DEPTH * 68;
@@ -1625,7 +1643,7 @@ async function initializeEnhancementCharacterPreview() {
         if (actionName === "defeated") actionFrames = [184 + directionIndex(), 192 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
         const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = actionName === "defense" ? Math.min(actionFrames.length - 1, Math.floor(elapsed / 82))
+        const animationIndex = actionName === "defense" ? Math.min(actionFrames.length - 1, Math.floor(elapsed / 140))
             : actionName === previewAction && previewAction !== "idle"
                 ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
                 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
@@ -1674,7 +1692,7 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=2", import.meta.url);
+            const manifest = new URL(battleAssetPath + ".json?v=3", import.meta.url);
             Promise.all([
                 loadImage(battleAssetPath + ".webp", "2"),
                 fetch(manifest).then((response) => {
@@ -1775,6 +1793,10 @@ async function initializeEnhancementCharacterPreview() {
         const damage = calculateCharacterDamage(character, type, 0, !premiumRoster);
         const movementBonus = melee ? previewMeleeMotionMultiplier(motion, character.maxSpeed) : 1;
         attackDamage = Math.trunc(damage.values[0] * movementBonus) * damage.hits;
+        if (!melee) {
+            const weaponSpeed = getAppliedCharacterStatBonus("weapon_speed", 0, isRangedWeapon);
+            shotSpeedMultiplier = Math.max(0.01, 1 + weaponSpeed / 100);
+        }
         meleeLanded = false;
         attackReleaseAt = melee ? Infinity : timestamp + previewActionDuration * rangedReleaseFraction(characterNumber(activeSprite), attackFrames.length);
         attackReadyAt = timestamp + Math.max(interval, previewActionDuration);
@@ -1793,6 +1815,10 @@ async function initializeEnhancementCharacterPreview() {
     window.addEventListener("blur", clearPressedInputs);
 
     canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
+    guardButton?.addEventListener("click", () => {
+        canvas.focus({ preventScroll: true });
+        guardRequested = true;
+    });
     const panelObserver = new MutationObserver(syncAnimation);
     panelObserver.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
 
@@ -2178,9 +2204,58 @@ function renderCompareSet(comparisonIndex) {
             content.append(note);
         }
     }
+    renderPetSlot(panel, state, comparisonIndex);
     renderCompareTotals(comparisonIndex);
     renderCompareActivation(comparisonIndex);
     renderCharacterPanel(comparisonIndex);
+}
+
+function petArtwork(pet) {
+    const image = document.createElement("img");
+    image.src = new URL(`images_global_card_card_image_pet_l_${pet.id}.png`, ART_BASE_URL).href;
+    image.alt = pet.name;
+    image.loading = "lazy";
+    image.decoding = "async";
+    return image;
+}
+
+function renderPetSlot(panel, state, comparisonIndex) {
+    const content = panel.querySelector(".compare-pet .compare-slot-content");
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "compare-empty-open";
+    pick.disabled = state.locked;
+    pick.setAttribute("aria-label", "選擇寵物卡");
+    pick.addEventListener("click", () => renderEquipmentPicker(comparisonIndex, "pet", pick));
+    const image = state.pet ? petArtwork(state.pet) : document.createElement("img");
+    image.className = "compare-empty-art";
+    if (!state.pet) {
+        image.src = new URL("./images/card_effects/未啟用卡牌位置.png", import.meta.url).href;
+        image.alt = "未配置寵物卡";
+    }
+    pick.append(image);
+    content.replaceChildren(pick);
+    if (!state.pet) return;
+
+    const heading = document.createElement("div");
+    heading.className = "compare-card-heading";
+    const name = document.createElement("strong");
+    name.textContent = state.pet.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "compare-remove";
+    remove.disabled = state.locked;
+    remove.textContent = "卸下";
+    remove.addEventListener("click", () => {
+        state.pet = null;
+        renderPetSlot(panel, state, comparisonIndex);
+        content.querySelector("button")?.focus();
+    });
+    heading.append(name, remove);
+    const description = document.createElement("p");
+    description.className = "compare-pet-description";
+    description.textContent = state.pet.description || "已收錄卡面，能力說明待核對。";
+    content.append(heading, description);
 }
 
 function closeEquipmentPicker() {
@@ -2215,6 +2290,30 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
     if (!panel || !state || state.locked) return;
 
     equipmentPickerAnchor = anchor;
+    if (slot === "pet") {
+        equipmentPickerTitle.textContent = "選擇寵物卡";
+        equipmentPickerGrid.replaceChildren(...previewPets.map((pet) => {
+            const option = document.createElement("button");
+            option.type = "button";
+            option.className = "equipment-picker-option";
+            option.setAttribute("aria-label", pet.name);
+            option.title = pet.name;
+            const art = document.createElement("div");
+            art.className = "card-art equipment-picker-card-art";
+            art.append(petArtwork(pet));
+            option.append(art);
+            option.addEventListener("click", () => {
+                closeEquipmentPicker();
+                state.pet = pet;
+                renderPetSlot(panel, state, comparisonIndex);
+                panel.querySelector(".compare-pet .compare-empty-open")?.focus();
+            });
+            return option;
+        }));
+        if (!equipmentPickerDialog.open) equipmentPickerDialog.show();
+        positionEquipmentPicker(anchor);
+        return;
+    }
     const slotName = slot === "magic" ? "魔法" : slot === "weapon" ? "武器" : "防具";
     equipmentPickerTitle.textContent = `選擇${slotName}裝備`;
 
@@ -2333,7 +2432,6 @@ function formatAttackInterval(value) {
 }
 
 function applyAttackDamageModifier(baseDamage, bonusPercent) {
-    if (bonusPercent < 0) return Math.max(0, Math.round(baseDamage * Math.abs(bonusPercent) / 100));
     return Math.max(0, baseDamage + Math.round(baseDamage * bonusPercent / 100));
 }
 
@@ -2348,6 +2446,10 @@ function calculateCharacterDamage(character, damageType, comparisonIndex,
     const bonuses = baseDamages.map((baseDamage) => Math.round(baseDamage * bonusPercent / 100));
     const values = baseDamages.map((baseDamage) => applyAttackDamageModifier(baseDamage, bonusPercent));
     return { baseDamages, bonuses, hits, values, bonusPercent };
+}
+
+function isRangedWeapon(slot, selection) {
+    return slot === "weapon" && ["bow", "wand"].includes(selection.card.art_subtype);
 }
 
 function getAppliedDamageBonusPercent(damageType, comparisonIndex) {
@@ -2611,14 +2713,14 @@ function renderCharacterPanel(comparisonIndex) {
             const bonusLabel = formatDamageRange(damage.bonuses.map((bonus) => Math.abs(bonus)));
             if (damage.bonusPercent !== 0) {
                 const exactValues = damage.baseDamages.map((baseDamage) => damage.bonusPercent < 0
-                    ? baseDamage * Math.abs(damage.bonusPercent) / 100
+                    ? baseDamage * (1 + damage.bonusPercent / 100)
                     : Math.abs(baseDamage * damage.bonusPercent / 100));
-                value.title = `${baseLabel} × ${formatPercent(Math.abs(damage.bonusPercent))}% = ${formatDamageRange(exactValues)}; 最終傷害採整數`;
+                value.title = `${baseLabel} × ${formatPercent(damage.bonusPercent < 0 ? 100 + damage.bonusPercent : damage.bonusPercent)}% = ${formatDamageRange(exactValues)}; 最終傷害採整數`;
             }
             value.textContent = damage.bonusPercent === 0
                 ? baseLabel
                 : damage.bonusPercent < 0
-                    ? `${resultLabel} (${baseLabel} × ${formatPercent(Math.abs(damage.bonusPercent))}%)`
+                    ? `${resultLabel} (${baseLabel} − ${bonusLabel})`
                     : `${resultLabel} (${baseLabel} + ${bonusLabel})`;
             meterValue = Math.max(...damage.values) * damage.hits;
             meterBaseValue = Math.max(...damage.baseDamages) * damage.hits;

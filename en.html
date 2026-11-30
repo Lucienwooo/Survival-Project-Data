@@ -31,8 +31,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=58">
-    <script type="module" src="./app.js?v=84"></script>
+    <link rel="stylesheet" href="./styles.css?v=59">
+    <script type="module" src="./app.js?v=85"></script>
 </head>
 <body>
     <!-- 1989/06/04 --
@@ -114,6 +114,7 @@
                 <div class="character-preview-heading">
                     <h2 id="enhancement-simulator-heading">人物預覽</h2>
                     <p id="character-preview-keys" class="enhancement-character-preview-hint">←／→ 轉向，↑ 前進，A 衝刺，S 近戰，D 遠程，↓ 或空白鍵防禦、按住後退</p>
+                    <button id="character-preview-guard" class="character-preview-variant" type="button">防禦</button>
                 </div>
                 <canvas id="enhancement-character-preview" class="enhancement-character-preview" width="640" height="280" tabindex="0" aria-label="人物預覽畫布" aria-describedby="character-preview-keys"></canvas>
                 <p id="enhancement-character-preview-status" class="enhancement-character-preview-status" role="status">讀取角色圖集中...</p>
@@ -156,6 +157,10 @@
                     <div class="compare-slot-content"></div>
                 </article>
             </div>
+            <article class="compare-pet compare-slot" data-slot="pet">
+                <h3>寵物</h3>
+                <div class="compare-slot-content"></div>
+            </article>
             <section id="compare-activation" class="compare-activation" aria-label="裝備發動率">
                 <span class="activation-heading">發動率</span>
                 <div id="compare-activation-list" class="compare-activation-list" aria-live="polite">
