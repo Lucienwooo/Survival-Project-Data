@@ -2,9 +2,10 @@ import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
-const GOBLIN_SCALE = 0.72;
+const GOBLIN_MAX_HP = 120;
+const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
-const GOBLIN_REACH = 78;
+const GOBLIN_REACH = 108;
 const PROJECTILE_RANGE = 310;
 const PROJECTILE_SPEED = 390;
 
@@ -13,7 +14,9 @@ function directionOf(dx, dy) {
 }
 
 export function createPreviewBattle(context, sheet, atlas) {
-    const goblin = { x: context.canvas.width * 0.72, y: 0, facing: 4 };
+    const goblin = { x: context.canvas.width * 0.72, y: 0, facing: 4, scale: 1, hp: GOBLIN_MAX_HP };
+    let defeatedAt = -Infinity;
+    let damageLabels = [];
     let strikeStartedAt = -Infinity;
     let strikeApplied = false;
     let goblinHurtAt = -Infinity;
@@ -30,9 +33,13 @@ export function createPreviewBattle(context, sheet, atlas) {
             Math.round(width * scale), Math.round(height * scale));
     }
 
-    function reset(y) {
+    function reset(y, scale) {
         goblin.y = y;
+        goblin.scale = scale;
         goblin.facing = 4;
+        goblin.hp = GOBLIN_MAX_HP;
+        defeatedAt = -Infinity;
+        damageLabels = [];
         strikeStartedAt = goblinHurtAt = guardAt = -Infinity;
         strikeApplied = false;
         nextBootAt = 0;
@@ -41,22 +48,29 @@ export function createPreviewBattle(context, sheet, atlas) {
         footsteps = [];
     }
 
-    function hitGoblin(timestamp) {
+    function hitGoblin(timestamp, damage) {
+        goblin.hp = Math.max(0, goblin.hp - damage);
+        damageLabels.push({ damage, startedAt: timestamp });
+        if (!goblin.hp) defeatedAt = timestamp;
         goblinHurtAt = timestamp;
         const strikeElapsed = timestamp - strikeStartedAt;
-        if (strikeElapsed < 3 * STRIKE_FRAME_MS) strikeStartedAt = -Infinity;
+        if (!goblin.hp || strikeElapsed < 3 * STRIKE_FRAME_MS) strikeStartedAt = -Infinity;
     }
 
-    function melee(timestamp, motion, facing, scale) {
-        const angle = -facing * DIRECTION_STEP;
-        const x = goblin.x - motion.x;
-        const y = (goblin.y - motion.y) / PREVIEW_DEPTH;
-        const distance = Math.hypot(x, y);
-        if (distance <= Math.max(64, scale * 94)
-            && x * Math.cos(angle) + y * Math.sin(angle) >= distance * 0.58) hitGoblin(timestamp);
+    function melee(timestamp, motion, facing, character, bank, damage) {
+        const attack = atlas.melee[character]?.[bank]?.[facing];
+        if (!attack || !goblin.hp) return false;
+        const [left, top, right, bottom] = attack;
+        const [goblinLeft, goblinTop, goblinRight, goblinBottom] = atlas.goblin.body[goblin.facing];
+        const x = (goblin.x - motion.x) / goblin.scale;
+        const y = (goblin.y - motion.y) / goblin.scale;
+        if (right < x + goblinLeft || left > x + goblinRight
+            || bottom < y + goblinTop || top > y + goblinBottom) return false;
+        hitGoblin(timestamp, damage);
+        return true;
     }
 
-    function fire(timestamp, motion, facing, character, scale) {
+    function fire(timestamp, motion, facing, character, scale, damage) {
         const profile = atlas.projectiles[character];
         if (!profile) return;
         const angle = -facing * DIRECTION_STEP;
@@ -65,7 +79,7 @@ export function createPreviewBattle(context, sheet, atlas) {
         const offset = 15 * scale;
         projectiles.push({
             x: motion.x + dx * offset, y: motion.y + dy * offset * PREVIEW_DEPTH,
-            dx, dy, facing, distance: 0, createdAt: timestamp, ...profile,
+            dx, dy, facing, distance: 0, createdAt: timestamp, damage, ...profile,
         });
     }
 
@@ -76,8 +90,8 @@ export function createPreviewBattle(context, sheet, atlas) {
             const along = x * shot.dx + y * shot.dy;
             const across = Math.abs(x * shot.dy - y * shot.dx);
             const next = Math.min(PROJECTILE_RANGE, shot.distance + PROJECTILE_SPEED * delta);
-            if (across < 19 && along >= shot.distance - 11 && along <= next + 11) {
-                hitGoblin(timestamp);
+            if (goblin.hp && across < 19 * goblin.scale && along >= shot.distance - 11 && along <= next + 11) {
+                hitGoblin(timestamp, shot.damage);
                 impacts.push({ startedAt: timestamp, frames: shot.impact });
                 return false;
             }
@@ -85,10 +99,17 @@ export function createPreviewBattle(context, sheet, atlas) {
             return next < PROJECTILE_RANGE;
         });
         impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * 34);
+        damageLabels = damageLabels.filter(({ startedAt }) => timestamp - startedAt < 720);
     }
 
     function step(timestamp, delta, motion, guarding) {
+        if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) {
+            goblin.hp = GOBLIN_MAX_HP;
+            goblinHurtAt = -Infinity;
+            strikeStartedAt = timestamp - 7 * STRIKE_FRAME_MS;
+        }
         advanceEffects(timestamp, delta);
+        if (!goblin.hp) return null;
         const dx = motion.x - goblin.x;
         const dy = motion.y - goblin.y;
         if (timestamp - strikeStartedAt < 3 * STRIKE_FRAME_MS || timestamp - strikeStartedAt >= 7 * STRIKE_FRAME_MS) {
@@ -97,7 +118,7 @@ export function createPreviewBattle(context, sheet, atlas) {
         const strikeElapsed = timestamp - strikeStartedAt;
         if (strikeElapsed >= 3 * STRIKE_FRAME_MS && strikeElapsed < 7 * STRIKE_FRAME_MS && !strikeApplied) {
             strikeApplied = true;
-            const [left, top, right, bottom] = atlas.goblin.impact[goblin.facing].map((offset) => offset * GOBLIN_SCALE);
+            const [left, top, right, bottom] = atlas.goblin.impact[goblin.facing].map((offset) => offset * goblin.scale);
             if (dx < left - 10 || dx > right + 10 || dy < top - 13 || dy > bottom + 13) return null;
             const facesGoblin = -dx * Math.cos(motion.heading) - dy * Math.sin(motion.heading) / PREVIEW_DEPTH;
             if (guarding && facesGoblin >= Math.hypot(dx, dy / PREVIEW_DEPTH) * 0.35) {
@@ -106,7 +127,7 @@ export function createPreviewBattle(context, sheet, atlas) {
             }
             return "wounded";
         }
-        const close = Math.hypot(dx, dy / PREVIEW_DEPTH) <= GOBLIN_REACH;
+        const close = Math.hypot(dx, dy / PREVIEW_DEPTH) <= GOBLIN_REACH * goblin.scale;
         if (close && strikeElapsed >= 1150 && timestamp - goblinHurtAt >= 250) {
             strikeStartedAt = timestamp;
             strikeApplied = false;
@@ -134,13 +155,14 @@ export function createPreviewBattle(context, sheet, atlas) {
         const hurt = timestamp - goblinHurtAt;
         const attack = timestamp - strikeStartedAt;
         const frames = atlas.goblin;
-        const frame = hurt < 250 ? frames.hurt[Math.min(1, Math.floor(hurt / 125))]
+        const frame = !goblin.hp ? frames.defeated[Math.min(2, Math.floor((timestamp - defeatedAt) / 105))]
+            : hurt < 250 ? frames.hurt[Math.min(1, Math.floor(hurt / 125))]
             : attack < 7 * STRIKE_FRAME_MS ? frames.strike[Math.floor(attack / STRIKE_FRAME_MS)]
             : frames.idle[Math.floor(timestamp / 310) % frames.idle.length];
-        drawFrame(frame[goblin.facing], goblin.x, goblin.y, GOBLIN_SCALE);
+        drawFrame(frame[goblin.facing], goblin.x, goblin.y, goblin.scale);
     }
 
-    function drawEffects(timestamp, motion) {
+    function drawEffects(timestamp, motion, guardCharacter) {
         for (const shot of projectiles) {
             const timeIndex = Math.floor((timestamp - shot.createdAt) / 45);
             const index = shot.shot.length === 16 ? shot.facing * 2 : timeIndex % shot.shot.length;
@@ -153,14 +175,33 @@ export function createPreviewBattle(context, sheet, atlas) {
             const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / 34)];
             drawFrame(frame, goblin.x, goblin.y - 8, Math.min(0.7, 104 / Math.max(frame[2], frame[3])));
         }
-        if (timestamp - guardAt < 180) {
-            context.beginPath();
-            context.ellipse(motion.x + Math.cos(motion.heading) * 17,
-                motion.y + Math.sin(motion.heading) * 13 - 9, 14, 15, motion.heading, -1.25, 1.25);
-            context.lineWidth = 3;
-            context.strokeStyle = "#a4edff";
-            context.stroke();
+        const guardFrames = atlas.guards[guardCharacter];
+        const guardFrame = guardFrames?.[Math.floor((timestamp - guardAt) / 82)];
+        if (guardFrame) drawFrame(guardFrame, motion.x, motion.y - 2, goblin.scale);
+
+        const barX = Math.round(goblin.x - 24);
+        const barY = Math.round(goblin.y - 48 * goblin.scale);
+        if (goblin.hp) {
+            context.fillStyle = "#111613";
+            context.fillRect(barX - 1, barY - 1, 50, 6);
+            context.fillStyle = "#803530";
+            context.fillRect(barX, barY, 48, 4);
+            context.fillStyle = "#eb6860";
+            context.fillRect(barX, barY, Math.ceil(48 * goblin.hp / GOBLIN_MAX_HP), 4);
         }
+        context.font = "bold 15px sans-serif";
+        context.textAlign = "center";
+        for (const { damage, startedAt } of damageLabels) {
+            const age = (timestamp - startedAt) / 720;
+            const y = barY - 5 - age * 26;
+            context.globalAlpha = 1 - age;
+            context.lineWidth = 3;
+            context.strokeStyle = "#38281c";
+            context.fillStyle = "#ffe5a0";
+            context.strokeText(String(damage), goblin.x, y);
+            context.fillText(String(damage), goblin.x, y);
+        }
+        context.globalAlpha = 1;
     }
 
     return { reset, melee, fire, step, drawGround, drawGoblin, drawEffects, get y() { return goblin.y; } };

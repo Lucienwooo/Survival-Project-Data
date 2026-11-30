@@ -29,3 +29,4 @@
 - 2026-11-30 [Survival-Project-Data] 修正技能選單疊層並恢復金卡九格閃光 | styles.css (catalog-card、gold-card-twinkle)、app.js (技能選單)
 - 2026-11-30 [Survival-Project-Data] 依練習操作修正衝刺繞行、近遠攻出手與命中回饋 | character-preview-controls.js (advancePreviewMotion)、app.js (initializeEnhancementCharacterPreview)
 - 2026-11-30 [Survival-Project-Data] 人物預覽加入森林普通哥布林、角色遠攻圖集和四屬性鞋尾跡 | character-preview-battle.js、app.js (initializeEnhancementCharacterPreview)、images/preview-battle
+- 2026-11-30 [Survival-Project-Data] 修正防禦圖層、哥布林原始比例與近遠攻扣血 | app.js (initializeEnhancementCharacterPreview)、character-preview-battle.js、images/preview-battle

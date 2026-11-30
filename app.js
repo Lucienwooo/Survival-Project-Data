@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=3";
-import { createPreviewBattle } from "./character-preview-battle.js?v=1";
+import { createPreviewBattle } from "./character-preview-battle.js?v=2";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=1";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=4";
 
@@ -1444,6 +1444,8 @@ async function initializeEnhancementCharacterPreview() {
     let attackReadyAt = 0;
     let attackReleaseAt = Infinity;
     let attackFrames = [];
+    let attackDamage = 0;
+    let meleeLanded = false;
     let queuedAttack = null;
     let battle = null;
     let battleLoading = false;
@@ -1490,12 +1492,12 @@ async function initializeEnhancementCharacterPreview() {
         queuedAttack = null;
     };
 
-    const loadImage = (source) => new Promise((resolve, reject) => {
+    const loadImage = (source, version = assetVersion) => new Promise((resolve, reject) => {
         const image = new Image();
         image.addEventListener("load", () => resolve(image), { once: true });
         image.addEventListener("error", () => reject(new Error(`Unable to load image ${source}.`)), { once: true });
         const url = new URL(source, import.meta.url);
-        url.searchParams.set("v", assetVersion);
+        url.searchParams.set("v", version);
         image.src = url.href;
     });
 
@@ -1540,13 +1542,9 @@ async function initializeEnhancementCharacterPreview() {
         const input = kb2Input.takeFrame();
         const character = previewCharacter();
 
+        const spriteNumber = Number(/^character(\d+)/.exec(activeSprite.id)?.[1]);
         if (timestamp >= attackReleaseAt) {
-            if (previewAction === "attackMelee") {
-                battle.melee(timestamp, motion, directionIndex(), activeScale);
-            } else {
-                const spriteNumber = Number(/^character(\d+)/.exec(activeSprite.id)?.[1]);
-                battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale);
-            }
+            battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage);
             attackReleaseAt = Infinity;
         }
         if (previewAction !== "idle" && timestamp >= previewActionStartedAt + previewActionDuration) {
@@ -1594,7 +1592,7 @@ async function initializeEnhancementCharacterPreview() {
         const direction = directionOrder[directionIndex()];
         const movementAction = reverse ? "backoff" : running ? "run" : "walk";
         const actionName = moving && previewAction === "idle" ? movementAction : previewAction;
-        const visualAction = actionName === "backoff" ? "walk" : actionName;
+        const visualAction = actionName === "defense" ? "idle" : actionName === "backoff" ? "walk" : actionName;
         let actionFrames = activeSprite.actions?.[visualAction]?.[direction]
             || spritesManifest.actions[visualAction]?.[direction]
             || activeSprite.actions?.idle?.[direction]
@@ -1603,9 +1601,13 @@ async function initializeEnhancementCharacterPreview() {
         if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
         const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = actionName === previewAction && previewAction !== "idle"
-            ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
-            : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
+        const animationIndex = actionName === "defense" ? 0
+            : actionName === previewAction && previewAction !== "idle"
+                ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
+                : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
+        if (actionName === "attackMelee" && !meleeLanded && animationIndex >= 2) {
+            meleeLanded = battle.melee(timestamp, motion, directionIndex(), spriteNumber, animationIndex - 2, attackDamage);
+        }
         const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
             activeSprite.frames[actionFrames[animationIndex]];
 
@@ -1630,7 +1632,7 @@ async function initializeEnhancementCharacterPreview() {
             Math.round(sourceHeight * activeScale)
         );
         if (!goblinBehind) battle.drawGoblin(timestamp);
-        battle.drawEffects(timestamp, motion);
+        battle.drawEffects(timestamp, motion, ((spriteNumber - 1) % characters.length) + 1);
         updateStatus(actionName, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -1648,16 +1650,16 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=1", import.meta.url);
+            const manifest = new URL(battleAssetPath + ".json?v=2", import.meta.url);
             Promise.all([
-                loadImage(battleAssetPath + ".webp"),
+                loadImage(battleAssetPath + ".webp", "2"),
                 fetch(manifest).then((response) => {
                     if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
                     return response.json();
                 })
             ]).then(([sheet, atlas]) => {
                 battle = createPreviewBattle(context, sheet, atlas);
-                battle.reset(motion.y);
+                battle.reset(motion.y, activeScale);
                 syncAnimation();
             }).catch((error) => {
                 status.textContent = "森林戰鬥素材載入失敗";
@@ -1700,7 +1702,7 @@ async function initializeEnhancementCharacterPreview() {
             motion.heading = 0;
             motion.x = (movementBounds.minX + movementBounds.maxX) / 2;
             motion.y = (movementBounds.minY + movementBounds.maxY) / 2;
-            battle?.reset(motion.y);
+            battle?.reset(motion.y, activeScale);
             canvas.focus({ preventScroll: true });
             syncAnimation();
         } catch (error) {
@@ -1753,7 +1755,10 @@ async function initializeEnhancementCharacterPreview() {
         attackFrames = melee ? [poses[0] - 16, poses[0] - 8, ...poses] : poses;
         previewActionDuration = Math.min(melee ? 760 : 660,
             Math.max(melee ? 360 : 320, interval * (melee ? 0.45 : 0.36)));
-        attackReleaseAt = timestamp + previewActionDuration * (2 / attackFrames.length);
+        const damage = calculateCharacterDamage(previewCharacter(), type, 0);
+        attackDamage = damage.values[0] * damage.hits;
+        meleeLanded = false;
+        attackReleaseAt = melee ? Infinity : timestamp + previewActionDuration * (2 / attackFrames.length);
         attackReadyAt = timestamp + Math.max(interval, previewActionDuration);
         return true;
     };
