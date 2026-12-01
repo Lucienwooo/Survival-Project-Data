@@ -705,5 +705,14 @@
   "毒傷害 每秒扣": "Poison damage per second",
   "受傷": "Taking damage",
   "正在讀取森林戰鬥素材": "Loading Forest combat assets",
-  "森林戰鬥素材載入失敗": "Could not load Forest combat assets"
+  "森林戰鬥素材載入失敗": "Could not load Forest combat assets",
+  "裝備卡數量": "Equipment cards",
+  "寵物卡": "Pet cards",
+  "功能卡": "Utility cards",
+  "資料版本01 - 2026/12/01": "Data version 01 - 2026/12/01",
+  "關閉資料版本視窗": "Close data version dialog",
+  "四個屬性 x 1-9等 x (魔法+武器+防具) 的裝備能力值以及技能(1s/2s)": "Equipment stats and skills (1s/2s) for four elements, levels 1–9, and magic, weapons, and armor.",
+  "已經實裝": "Live",
+  "寵物卡/功能卡等更多功能正在": "More features, including pet and utility cards.",
+  "建置中": " In development"
 }

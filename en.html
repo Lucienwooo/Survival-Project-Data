@@ -32,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=65">
-    <script type="module" src="./app.js?v=90"></script>
+    <link rel="stylesheet" href="./styles.css?v=66">
+    <script type="module" src="./app.js?v=91"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
 <body>
@@ -97,9 +97,10 @@
                 <p class="intro-subtitle">四種屬性 × 九種裝備類型</p>
             </div>
             <div class="intro-stats" aria-label="圖鑑資料統計">
-                <div class="stat-block"><strong id="stat-total">--</strong><span>收錄卡片</span></div>
-                <div class="stat-block"><strong>09</strong><span>可選裝備等級</span></div>
-                <div class="stat-block"><strong>01</strong><span>資料版本</span></div>
+                <div class="stat-block"><strong id="stat-total">--</strong><span>裝備卡數量</span></div>
+                <div class="stat-block"><strong id="stat-pets">--</strong><span>寵物卡</span></div>
+                <div class="stat-block"><strong>0</strong><span>功能卡</span></div>
+                <button id="open-data-version" class="stat-block data-version-button" type="button" aria-haspopup="dialog" aria-controls="data-version-dialog"><strong>01</strong><span>資料版本</span></button>
             </div>
             <div class="intro-index" aria-hidden="true">SP<br><span>001</span></div>
             <div class="intro-actions">
@@ -493,6 +494,20 @@
                 <button id="close-equipment-picker" class="equipment-picker-close" type="button" aria-label="關閉裝備選擇">×</button>
             </div>
             <div class="equipment-picker-grid"></div>
+        </div>
+    </dialog>
+
+    <dialog id="data-version-dialog" class="sponsor-dialog" aria-labelledby="data-version-title">
+        <div class="dialog-topline">
+            <h2 id="data-version-title">資料版本01 - 2026/12/01</h2>
+            <button class="dialog-close" id="close-data-version" type="button" aria-label="關閉資料版本視窗">×</button>
+        </div>
+        <div class="data-version-body">
+            <hr>
+            <ol>
+                <li><span>四個屬性 x 1-9等 x (魔法+武器+防具) 的裝備能力值以及技能(1s/2s)</span> <strong class="version-completed">已經實裝</strong></li>
+                <li><span>寵物卡/功能卡等更多功能正在</span><strong class="version-in-progress">建置中</strong></li>
+            </ol>
         </div>
     </dialog>
 

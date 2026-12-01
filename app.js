@@ -2,7 +2,7 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=7";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=2";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=5";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=6";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -171,6 +171,10 @@ themeToggle.addEventListener("click", () => {
     setTheme(nextTheme, true);
 });
 const sponsorDialog = document.querySelector("#sponsor-dialog");
+const dataVersionDialog = document.querySelector("#data-version-dialog");
+document.querySelector("#open-data-version").addEventListener("click", () => dataVersionDialog.showModal());
+document.querySelector("#close-data-version").addEventListener("click", () => dataVersionDialog.close());
+document.querySelector("#stat-pets").textContent = previewPets.length;
 const supportAmountOptions = document.querySelector("#support-amount-options");
 const supportCustomButton = document.querySelector("#support-custom-button");
 const supportCustomField = document.querySelector("#support-custom-field");
