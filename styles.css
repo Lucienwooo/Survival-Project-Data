@@ -179,7 +179,6 @@ button, select { color: inherit; }
 .feedback-button { min-width: 92px; min-height: 46px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); background: var(--surface); border: 1px solid var(--coral); cursor: pointer; font-size: 14px; font-weight: 700; text-decoration: none; transition: color 160ms ease, background-color 160ms ease; }
 .feedback-button:hover { color: var(--deep); background: var(--coral); }
 .simulator-toggle, .compare-toggle, .currency-toggle { min-width: 92px; min-height: 46px; padding: 0 16px; color: var(--ink); background: var(--surface); border: 1px solid #64736a; cursor: pointer; font-size: 14px; font-weight: 700; transition: background-color 160ms ease, border-color 160ms ease; }
-.simulator-toggle.is-transparent { opacity: 0; }
 .simulator-toggle:hover, .simulator-toggle[aria-expanded="true"], .compare-toggle:hover, .compare-toggle[aria-expanded="true"], .currency-toggle:hover, .currency-toggle[aria-pressed="true"] { background: var(--surface-raised); border-color: var(--acid); }
 .sponsor-button { min-width: 92px; min-height: 46px; padding: 0 16px; color: var(--deep); background: var(--acid); border: 1px solid var(--deep); cursor: pointer; font-size: 14px; font-weight: 700; transition: color 160ms ease, background-color 160ms ease, transform 160ms ease; }
 .sponsor-button:hover { color: var(--ink); background: var(--deep); transform: translateY(-2px); }
