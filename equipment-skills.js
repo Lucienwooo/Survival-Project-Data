@@ -28,27 +28,33 @@ const weaponStats = [
     ["增加擊退幅度", "passive", [[6.5], [7], [7.5], [8], [8.5]]],
     ["減少 MP 消耗", "passive", [[4.5], [5], [5.5], [6]]],
     ["攻擊傷害減少", "passive", [[4]]],
-    ["暴擊傷害固定增加", "fixed", [[35], [40], [45], [50]]],
+    ["暴擊傷害固定增加", "fixed", [[30], [35], [40], [45], [50]]],
 ];
 const armorStats = [
-    ["減少防禦延遲", "passive", [[1.5], [2.5], [3]]],
-    ["受到傷害減少", "passive", [[1.5], [2.5], [3]]],
+    ["減少防禦延遲", "passive", [[1.5], [2], [2.5], [3]]],
+    ["受到傷害減少", "passive", [[1.5], [2], [2.5], [3]]],
     ["受擊反彈幅度減少", "passive", [[1], [2], [3]]],
-    ["增加防禦時間", "passive", [[1.5], [2.5], [3]]],
-    ["防禦時反彈幅度減少", "passive", [[1.5], [2.5], [3]]],
+    ["增加防禦時間", "passive", [[1.5], [2], [2.5], [3]]],
+    ["防禦時反彈幅度減少", "passive", [[1.5], [2], [2.5], [3]]],
     ["防禦時受到傷害減少", "passive", [[1]]],
     ["受擊硬直縮短", "passive", [[1], [2], [3]]],
     ["受擊硬直／受擊反彈同時減少", "passive", [[1, 1], [1, 2], [2, 2]]],
+    ["受到傷害增加", "passive", [[2]]],
+    ["防禦時受到傷害增加", "passive", [[2]]],
 ];
+const damageReflect = ["反彈傷害", "chancePercent", [60, 70, 80, 90, 100]];
 const meleeEffects = [
     ["忽略對方防禦", "chance", []],
     ...attackEffects,
     ["擊退", "chance", []],
+    damageReflect,
 ];
 const rangedEffects = [
     ...attackEffects,
     ["幽靈射擊", "chance", []],
     ["石像皮膚", "chance", []],
+    ["三連射", "chance", []],
+    damageReflect,
 ];
 const shieldEffects = [
     ["保護膜", "seconds", [0.5, 1, 1.5]],
@@ -82,6 +88,7 @@ const pendantStats = [
     ["增加 MP 恢復", "passive", [[2], [2.5], [3]]],
     ["增加 BP 恢復", "passive", [[2], [2.5], [3]]],
     ["HP／BP／MP 回復增加", "passive", [[1, 1, 1], [1, 2, 2], [2, 2, 2]]],
+    ["減少 HP 恢復", "passive", [[2]]],
 ];
 const pendantEffects = [
     ["保護膜", "seconds", [0.5, 1, 1.5]],
@@ -94,6 +101,7 @@ const bootsStats = [
     ["增加最大速度", "passive", [[1], [2], [3], [4], [5]]],
     ["減少 BP 消耗", "passive", [[3], [3.5], [4], [4.5], [5]]],
     ["加速度增加／BP 消耗減少", "passive", [[1, 1], [1, 2], [2, 2], [2, 3], [3, 3]]],
+    ["減少最大速度", "passive", [[4]]],
 ];
 const bootsEffects = [
     ["加速魔鞋", "seconds", [2, 3, 4, 5, 6]],
@@ -135,6 +143,7 @@ export function skillVariantLabel({ name, kind, value }, level) {
     if (kind === "seconds") return { heading: name, detail: value + "秒" + chance };
     if (kind === "poison") return { heading: name + " 每秒扣", detail: value + chance };
     if (kind === "chance") return { heading: name, detail: chance };
+    if (kind === "chancePercent") return { heading: name, detail: value + "% " + chance };
     const multiplier = kind === "passive" ? level : 1;
     if (name === "HP／BP／MP 回復增加") {
         const rates = value.every((amount) => amount === value[0]) ? value.slice(0, 1) : value;
