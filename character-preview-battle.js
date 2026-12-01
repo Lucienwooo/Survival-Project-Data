@@ -13,7 +13,7 @@ const GOBLIN_REACH = 108;
 const DEFAULT_RANGED = { range: 310, speed: 390 };
 // These light sprites include a dark matte. Blend them into the scene,
 // while leaving opaque projectiles, mines, and characters on source-over.
-const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 13, 14, 15, 17, 18, 19, 20, 21]);
+const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 13, 14, 15, 17, 18, 19, 20, 21, 22]);
 const SPECIAL_RANGED = {
     7: { range: 176, speed: 410, release: 0.48 },
     8: { range: 230, speed: 300, release: 0.76, arc: 45 },

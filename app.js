@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=7";
+import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=8";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=3";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=7";
 
@@ -91,6 +91,7 @@ const previewPets = [
     ["angel_slime_blue", "天使藍史萊姆"]
 ].map(([id, name, description]) => ({ id, name, description }));
 const comparisonStates = [createComparisonState()];
+let syncPrimaryPreviewCharacter;
 const searchInput = document.querySelector("#search-input");
 const elementFilter = document.querySelector("#filter-element");
 const categoryFilter = document.querySelector("#filter-category");
@@ -1235,9 +1236,7 @@ function initializeComparisonPanel(panel, comparisonIndex) {
     panel.dataset.comparisonIndex = String(comparisonIndex);
     panel.querySelector(".character-select-button").addEventListener("click", () => toggleCharacterPicker(panel));
     panel.querySelector(".character-normal-toggle").addEventListener("change", (event) => {
-        comparisonStates[comparisonIndex].normalCharacter = event.currentTarget.checked;
-        renderCharacterOptions(comparisonIndex);
-        renderCharacterPanel(comparisonIndex);
+        selectCharacter(comparisonStates[comparisonIndex].characterId, comparisonIndex, event.currentTarget.checked);
     });
     panel.querySelectorAll(".character-equipment-toggle").forEach((button) => {
         button.addEventListener("click", () => {
@@ -1343,12 +1342,17 @@ function renderCharacterOptions(comparisonIndex) {
     characterOptions.replaceChildren(fragment);
 }
 
-function selectCharacter(characterId, comparisonIndex) {
+function selectCharacter(characterId, comparisonIndex,
+    normalCharacter = comparisonStates[comparisonIndex].normalCharacter) {
     const character = characters.find((item) => item.id === characterId);
     if (!character) return;
     const state = comparisonStates[comparisonIndex];
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     state.characterId = character.id;
+    if (state.normalCharacter !== normalCharacter) {
+        state.normalCharacter = normalCharacter;
+        renderCharacterOptions(comparisonIndex);
+    }
     panel.querySelector(".selected-character-portrait").src = new URL(characterPortraitArtwork(character, state.normalCharacter), CHARACTER_ART_URL).href;
     const nameplate = panel.querySelector(".selected-character-name");
     nameplate.textContent = character.name;
@@ -1360,6 +1364,7 @@ function selectCharacter(characterId, comparisonIndex) {
     closeCharacterPicker(panel);
     renderCompareActivation(comparisonIndex);
     renderCharacterPanel(comparisonIndex);
+    if (comparisonIndex === 0) syncPrimaryPreviewCharacter?.();
 }
 
 function toggleCharacterPicker(panel) {
@@ -1488,15 +1493,7 @@ async function initializeEnhancementCharacterPreview() {
         if (!panel.hidden) canvas.focus();
     });
 
-    const previewCharacter = () => {
-        const match = /^character(\d+)(?:_1)?$/.exec(activeSprite?.id ?? "");
-        const atlasNumber = Number(match?.[1]);
-        // The catalog pairs characters 1–12 with their premium forms 13–24.
-        if (atlasNumber >= 1 && atlasNumber <= characters.length * 2) {
-            return characters[(atlasNumber - 1) % characters.length];
-        }
-        return characters.find((item) => item.id === comparisonStates[0].characterId) || characters[0];
-    };
+    const previewCharacter = () => characters.find(({ id }) => id === comparisonStates[0].characterId);
 
     const updateStatus = (action, direction) => {
         if (!activeSprite) return;
@@ -1754,7 +1751,6 @@ async function initializeEnhancementCharacterPreview() {
             const edge = 12;
             movementBounds = { minX: edge, maxX: canvas.width - edge, minY: edge, maxY: canvas.height - edge };
             resetPreviewFight();
-            canvas.focus({ preventScroll: true });
             syncAnimation();
         } catch (error) {
             if (requestId !== selectionRequest) return;
@@ -1785,6 +1781,7 @@ async function initializeEnhancementCharacterPreview() {
             alternateColorEnabled ? alternateSprite : selectedBaseSprite,
             thumbnailButtons.get(selectedBaseSprite.id)
         );
+        canvas.focus({ preventScroll: true });
     });
 
     const startAction = (action, timestamp) => {
@@ -1813,9 +1810,9 @@ async function initializeEnhancementCharacterPreview() {
         previewActionDuration = Math.min(melee ? 760 : 660,
             Math.max(melee ? 360 : 320, interval * (melee ? 0.45 : 0.36)));
         const character = previewCharacter();
-        const damage = calculateCharacterDamage(character, type, 0, !premiumRoster);
+        const damage = calculateGoblinHitDamage(character, 0, type);
         const movementBonus = melee ? previewMeleeMotionMultiplier(motion, character.maxSpeed) : 1;
-        attackDamage = Math.trunc(damage.values[0] * movementBonus) * damage.hits;
+        attackDamage = Math.trunc(damage * movementBonus);
         if (!melee) {
             const weaponSpeed = getAppliedCharacterStatBonus("weapon_speed", 0, isRangedWeapon);
             shotSpeedMultiplier = Math.max(0.01, 1 + weaponSpeed / 100);
@@ -1954,7 +1951,11 @@ async function initializeEnhancementCharacterPreview() {
             const label = document.createElement("span");
             label.textContent = sprite.label;
             button.append(thumbnail, label);
-            button.addEventListener("click", () => selectBaseSprite(sprite));
+            button.addEventListener("click", () => {
+                const characterId = (characterNumber(sprite) - 1) % characters.length + 1;
+                selectCharacter(characterId, 0);
+                canvas.focus({ preventScroll: true });
+            });
             thumbnailButtons.set(sprite.id, button);
             fragment.append(button);
         });
@@ -1968,25 +1969,23 @@ async function initializeEnhancementCharacterPreview() {
     };
 
     tierToggle.addEventListener("click", () => {
-        const number = characterNumber(selectedBaseSprite);
-        if (!Number.isInteger(number)) return;
-        const counterpart = spritesById.get(`character${number + (premiumRoster ? -12 : 12)}`);
-        if (!counterpart) return;
-        premiumRoster = !premiumRoster;
-        tierToggle.textContent = premiumRoster ? "高角" : "普角";
-        tierToggle.setAttribute("aria-pressed", String(premiumRoster));
-        renderRoster();
-        selectBaseSprite(counterpart);
+        const { characterId, normalCharacter } = comparisonStates[0];
+        selectCharacter(characterId, 0, !normalCharacter);
+        canvas.focus({ preventScroll: true });
     });
-    renderRoster();
-
-    const defaultSprite = baseSprites.find((sprite) => sprite.id === "character18") || baseSprites[0];
-    if (!defaultSprite) {
-        status.textContent = "沒有可顯示的角色圖集";
-        console.error("The character sprite manifest contains no sprite sheets.");
-        return;
-    }
-    selectBaseSprite(defaultSprite);
+    syncPrimaryPreviewCharacter = () => {
+        const { characterId, normalCharacter } = comparisonStates[0];
+        if (!thumbnailButtons.size || premiumRoster !== !normalCharacter) {
+            premiumRoster = !normalCharacter;
+            tierToggle.textContent = premiumRoster ? "高角" : "普角";
+            tierToggle.setAttribute("aria-pressed", String(premiumRoster));
+            renderRoster();
+        }
+        const number = characterId + (normalCharacter ? 0 : characters.length);
+        const sprite = spritesById.get(`character${number}`);
+        if (sprite && sprite !== selectedBaseSprite) selectBaseSprite(sprite);
+    };
+    syncPrimaryPreviewCharacter();
 }
 
 function handleCompareToggle() {
@@ -2512,7 +2511,8 @@ function getAppliedCharacterStatBonus(statKey, comparisonIndex, matchesSelection
 function calculateCharacterAttackInterval(character, damageType, comparisonIndex) {
     const weaponTypes = damageType === "melee" ? ["axe", "sword"] : ["bow", "wand"];
     const matchesWeapon = (slot, selection) => slot === "weapon" && weaponTypes.includes(selection.card.art_subtype);
-    const attackSpeedBonus = getAppliedCharacterStatBonus("attack_speed", comparisonIndex, matchesWeapon);
+    const attackSpeedBonus = getAppliedCharacterStatBonus("attack_speed", comparisonIndex,
+        (slot, selection) => slot === "armor" || matchesWeapon(slot, selection));
     const attackTimeBonus = getAppliedCharacterStatBonus("attack_time", comparisonIndex, matchesWeapon);
     const speedMultiplier = Math.max(0.01, 1 + attackSpeedBonus / 100);
     const timeMultiplier = Math.max(0.01, 1 + attackTimeBonus / 100);
@@ -2582,12 +2582,13 @@ function getCharacterStatMaximums() {
 
         for (const character of characters) {
             for (const weapon of weaponChoices) {
-                const attackSpeedBonus = readStat(weapon, "attack_speed") + minimumArmorAttackSpeed;
+                const attackSpeedBonus = (weaponTypes.includes(weapon.subtype) ? readStat(weapon, "attack_speed") : 0)
+                    + minimumArmorAttackSpeed;
                 const attackTimeBonus = weaponTypes.includes(weapon.subtype) ? readStat(weapon, "attack_time") : 0;
                 const speedMultiplier = Math.max(0.01, 1 + attackSpeedBonus / 100);
                 const timeMultiplier = Math.max(
                     0.01,
-                    attackTimeBonus < 0 ? Math.abs(attackTimeBonus) / 100 : 1 + attackTimeBonus / 100
+                    1 + attackTimeBonus / 100
                 );
                 maximum = Math.max(
                     maximum,
@@ -2637,9 +2638,9 @@ function calculateGoblinHitDamage(character, comparisonIndex, damageType = "mele
         : null;
     const baseGoblinDamage = measuredDamage ?? Math.round(baseDamage * (character.id === 1 ? 0.82 : 0.85));
     const bonusPercent = getAppliedDamageBonusPercent(damageType, comparisonIndex);
-    if (bonusPercent < 0) return Math.max(1, applyAttackDamageModifier(baseGoblinDamage, bonusPercent));
-    const equipmentDamage = Math.round(baseDamage * bonusPercent / 100 * 0.835);
-    return Math.max(1, baseGoblinDamage + equipmentDamage);
+    const damage = bonusPercent < 0 ? applyAttackDamageModifier(baseGoblinDamage, bonusPercent)
+        : baseGoblinDamage + Math.round(baseDamage * bonusPercent / 100 * 0.835);
+    return Math.max(1, damage) * (damageType === "melee" ? character.meleeHits || 1 : 1);
 }
 
 function renderCharacterPanel(comparisonIndex) {
