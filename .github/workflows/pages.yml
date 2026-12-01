@@ -34,7 +34,7 @@ jobs:
           cp -r data/languages site-artifact/data/
           rsync -a --exclude='寂寞習近平.jpg' images/ site-artifact/images/
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site-artifact
       - name: Wait for the Pages artifact to become available
@@ -50,4 +50,4 @@ jobs:
           exit 1
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
