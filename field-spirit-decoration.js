@@ -58,7 +58,8 @@ async function loadImage(url) {
 function makeWave(atlas, width, height, waveNumber, giantHistory) {
     const elements = Object.keys(atlas.elements);
     const count = elements.length * COUNT_PER_ELEMENT;
-    const giantWave = waveNumber >= FIRST_GIANT_WAVE && (waveNumber - FIRST_GIANT_WAVE) % GIANT_WAVE_INTERVAL === 0;
+    const giantWave = waveNumber === FIRST_GIANT_WAVE ||
+        (waveNumber > FIRST_GIANT_WAVE && waveNumber % GIANT_WAVE_INTERVAL === 0);
     let giantElement;
     let giantIndex = -1;
     if (giantWave) {
