@@ -1,6 +1,6 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=8";
+import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=3";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=7";
 
@@ -1657,10 +1657,10 @@ async function initializeEnhancementCharacterPreview() {
         const animationIndex = actionName === previewAction && previewAction !== "idle"
                 ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
                 : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
-        if (actionName === "attackMelee" && !meleeLanded && animationIndex >= 2) {
-            meleeLanded = battle.melee(timestamp, motion, directionIndex(), spriteNumber, animationIndex - 2, attackDamage);
-        }
         const frameIndex = actionFrames[animationIndex];
+        if (actionName === "attackMelee" && !meleeLanded) {
+            meleeLanded = battle.melee(timestamp, motion, spriteNumber, frameIndex, attackDamage);
+        }
         const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
             activeSprite.frames[frameIndex];
 
@@ -1704,7 +1704,7 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=5", import.meta.url);
+            const manifest = new URL(battleAssetPath + ".json?v=6", import.meta.url);
             Promise.all([
                 loadImage(battleAssetPath + ".webp", "2"),
                 loadImage("./images/preview-battle/machi-forest.webp", "1"),

@@ -103,8 +103,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         if (!goblin.hp || strikeElapsed < 3 * STRIKE_FRAME_MS) strikeStartedAt = -Infinity;
     }
 
-    function melee(timestamp, motion, facing, character, bank, damage) {
-        const attack = atlas.melee[character]?.[bank]?.[facing];
+    function melee(timestamp, motion, character, frameIndex, damage) {
+        const attack = atlas.melee[character]?.[frameIndex];
         if (!attack || !goblin.hp) return false;
         const [left, top, right, bottom] = attack;
         const [goblinLeft, goblinTop, goblinRight, goblinBottom] = atlas.goblin.body[goblin.facing];
