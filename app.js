@@ -5,6 +5,7 @@ import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-s
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=8";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
+const PET_CATALOG_URL = new URL("./data/pet-effects.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
 const ART_BASE_URL = new URL("./images/global_card_images/", import.meta.url);
 const CHARACTER_ART_URL = new URL("./images/characters/", import.meta.url);
@@ -79,17 +80,17 @@ const characters = [
     { name: "Lucy", element: "水", hp: 456, mp: 496, bp: 432, melee: [26, 28], ranged: [23, 25], meleeSpeed: 1.47, rangedSpeed: 1.57, turnSpeed: 3, maxSpeed: 2, acceleration: 4 },
     { name: "Will", element: "風", hp: 396, mp: 601, bp: 561, melee: [32, 35], ranged: [12, 15], meleeSpeed: 1.31, rangedSpeed: 2.43, turnSpeed: 2, maxSpeed: 3, acceleration: 3 }
 ].map((character, index) => ({ ...character, id: index + 1 }));
-const previewPets = [
+let previewPets = [
     ["slime_green", "綠史萊姆", "回復 HP 100，等待 26 秒、持續 4 秒，並回收場地精靈。"],
     ["slime_purple", "紫史萊姆", "回復 MP 88 與 HP 52，等待 25 秒、持續 4 秒，並回收場地精靈。"],
     ["slime_blue", "藍史萊姆", "回復 BP 108、HP 72 與 MP 30，等待 23 秒、持續 3 秒，並回收場地精靈。"],
-    ["santa_pet", "聖誕老人", "讓角色隱形 2 秒，等待 14.5 秒，並回收場地精靈。"],
+    ["santa_pet", "聖誕老人", "跟隨主人，出現場地精靈卡時會自動回收。"],
     ["skull_mage", "骷髏法師"], ["goblin_shaman", "哥布林法師"], ["magma_golem", "地獄火魔"],
     ["stone_golem", "石魔"], ["dog", "米格魯"], ["fire_dragon", "火龍"], ["pig", "花豬"],
     ["penguin", "魔法企鵝"], ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"],
     ["angel_slime_green", "天使綠史萊姆"], ["angel_slime_purple", "天使紫史萊姆"],
     ["angel_slime_blue", "天使藍史萊姆"]
-].map(([id, name, description]) => ({ id, name, description }));
+].map(([art, name, description]) => ({ art, name, description }));
 const comparisonStates = [createComparisonState()];
 let syncPrimaryPreviewCharacter;
 const searchInput = document.querySelector("#search-input");
@@ -177,6 +178,7 @@ const dataVersionDialog = document.querySelector("#data-version-dialog");
 document.querySelector("#open-data-version").addEventListener("click", () => dataVersionDialog.showModal());
 document.querySelector("#close-data-version").addEventListener("click", () => dataVersionDialog.close());
 document.querySelector("#stat-pets").textContent = previewPets.length;
+void loadPetCatalog();
 const supportAmountOptions = document.querySelector("#support-amount-options");
 const supportCustomButton = document.querySelector("#support-custom-button");
 const supportCustomField = document.querySelector("#support-custom-field");
@@ -372,6 +374,29 @@ function initializeSupportPayment() {
             updateSupportPaymentState(true);
         }
     });
+}
+
+async function loadPetCatalog() {
+    try {
+        const response = await fetch(PET_CATALOG_URL, { cache: "no-cache" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const incoming = await response.json();
+        if (!Array.isArray(incoming) || incoming.length === 0 || incoming.some((pet) =>
+            !pet || !Number.isInteger(pet.id) || !/^[a-z0-9_]+$/.test(pet.art)
+            || typeof pet.name !== "string" || typeof pet.description !== "string")) {
+            throw new Error("Invalid pet catalog");
+        }
+        previewPets = incoming;
+        document.querySelector("#stat-pets").textContent = previewPets.length;
+        comparisonStates.forEach((state, index) => {
+            if (!state.pet) return;
+            state.pet = incoming.find((pet) => pet.art === state.pet.art) ?? state.pet;
+            const panel = document.querySelector(`.compare-panel[data-comparison-index="${index}"]`);
+            if (panel) renderPetSlot(panel, state, index);
+        });
+    } catch (error) {
+        console.warn("無法讀取寵物圖鑑，保留目前的卡片資料。", error);
+    }
 }
 
 async function loadCatalog() {
@@ -2240,7 +2265,7 @@ function renderCompareSet(comparisonIndex) {
 
 function petArtwork(pet) {
     const image = document.createElement("img");
-    image.src = new URL(`images_global_card_card_image_pet_l_${pet.id}.png`, ART_BASE_URL).href;
+    image.src = new URL(`images_global_card_card_image_pet_l_${pet.art}.png`, ART_BASE_URL).href;
     image.alt = pet.name;
     image.loading = "lazy";
     image.decoding = "async";
@@ -2332,7 +2357,10 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
             const art = document.createElement("div");
             art.className = "card-art equipment-picker-card-art";
             art.append(petArtwork(pet));
-            option.append(art);
+            const label = document.createElement("span");
+            label.className = "equipment-pet-label";
+            label.textContent = pet.name;
+            option.append(art, label);
             option.addEventListener("click", () => {
                 closeEquipmentPicker();
                 state.pet = pet;

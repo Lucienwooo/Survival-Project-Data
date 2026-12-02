@@ -1,0 +1,194 @@
+[
+  {
+    "id": 5000,
+    "art": "slime_green",
+    "name": "綠史萊姆",
+    "description": "回復 HP 100，等待 26 秒、持續 4 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5001,
+    "art": "slime_purple",
+    "name": "紫史萊姆",
+    "description": "回復 MP 88 與 HP 52，等待 25 秒、持續 4 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5002,
+    "art": "slime_blue",
+    "name": "藍史萊姆",
+    "description": "回復 BP 108、HP 72 與 MP 30，等待 23 秒、持續 3 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5003,
+    "art": "skull_mage",
+    "name": "骷髏法師",
+    "description": "消耗 BP，讓角色隱身 2 秒，冷卻 14.5 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5004,
+    "art": "goblin_shaman",
+    "name": "哥布林法師",
+    "description": "消耗 BP，提升角色移動速度 4 秒，冷卻 15.5 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5005,
+    "art": "magma_golem",
+    "name": "地獄火魔",
+    "description": "以遠距攻擊支援 2 次，卡片標示傷害 40，冷卻 14.5 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5006,
+    "art": "stone_golem",
+    "name": "石魔",
+    "description": "以近距攻擊支援 1 次，卡片標示傷害 65，冷卻 15 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5007,
+    "art": "dog",
+    "name": "米格魯",
+    "description": "跟隨主人。"
+  },
+  {
+    "id": 5008,
+    "art": "santa_pet",
+    "name": "聖誕老人",
+    "description": "跟隨主人，場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5009,
+    "art": "leo",
+    "name": "里歐",
+    "description": "賦予暴擊能力。"
+  },
+  {
+    "id": 5010,
+    "art": "leo2",
+    "name": "裁判里歐",
+    "description": "發動時會使範圍內符合條件的角色暫時無法使用特殊技能，持續 6.5 秒。"
+  },
+  {
+    "id": 5011,
+    "art": "fire_dragon",
+    "name": "火龍",
+    "description": "能力發動時對對手發射火球。"
+  },
+  {
+    "id": 5012,
+    "art": "pig",
+    "name": "花豬",
+    "description": "跟隨主人。卡片能力為拾取場地精靈時取得兩倍，SPE 目前尚未啟用場地精靈入帳。"
+  },
+  {
+    "id": 5013,
+    "art": "penguin",
+    "name": "魔法企鵝",
+    "description": "跟隨主人。魔法卡的特殊技能發動率增加 10 個百分點。魔法施放失敗時免扣該次 MP。"
+  },
+  {
+    "id": 5014,
+    "art": "snowman",
+    "name": "雪人",
+    "description": "跟隨主人。普通任務怪物的經驗與彩金 1.2 倍功能已完成測試，待伺服器切換後生效。"
+  },
+  {
+    "id": 5100,
+    "art": "slime_green",
+    "name": "綠史萊姆（一般卡）",
+    "description": "回復 HP 100，等待 26 秒、持續 4 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5101,
+    "art": "slime_purple",
+    "name": "紫史萊姆（一般卡）",
+    "description": "回復 MP 88 與 HP 52，等待 25 秒、持續 4 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5102,
+    "art": "slime_blue",
+    "name": "藍史萊姆（一般卡）",
+    "description": "回復 BP 108、HP 72 與 MP 30，等待 23 秒、持續 3 秒。場地有精靈卡時可自動拾取。"
+  },
+  {
+    "id": 5200,
+    "art": "angel_slime_green",
+    "name": "天使綠史萊姆",
+    "description": "跟隨主人，特殊能力發動時回復 HP。額外效果仍待驗證。"
+  },
+  {
+    "id": 5201,
+    "art": "angel_slime_purple",
+    "name": "天使紫史萊姆",
+    "description": "跟隨主人，特殊能力發動時回復 MP 與 HP。SPAEON 版另有魔鞋，主人存活且在範圍內時提升移動速度 6 秒，冷卻 12 秒。此效果尚未在 SPE 正式服啟用。"
+  },
+  {
+    "id": 5202,
+    "art": "angel_slime_blue",
+    "name": "天使藍史萊姆",
+    "description": "跟隨主人，特殊能力發動時回復 BP、HP 與 MP。額外效果仍待驗證。"
+  },
+  {
+    "id": 5900,
+    "art": "santa_pet",
+    "name": "活動聖誕老人",
+    "description": "活動版本，使用聖誕老人的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5901,
+    "art": "slime_green",
+    "name": "活動綠史萊姆",
+    "description": "活動版本，使用綠史萊姆的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5902,
+    "art": "slime_purple",
+    "name": "活動紫史萊姆",
+    "description": "活動版本，使用紫史萊姆的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5903,
+    "art": "slime_blue",
+    "name": "活動藍史萊姆",
+    "description": "活動版本，使用藍史萊姆的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5904,
+    "art": "skull_mage",
+    "name": "活動骷髏法師",
+    "description": "活動版本，使用骷髏法師的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5905,
+    "art": "goblin_shaman",
+    "name": "活動哥布林法師",
+    "description": "活動版本，使用哥布林法師的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5906,
+    "art": "magma_golem",
+    "name": "活動地獄火魔",
+    "description": "活動版本，使用地獄火魔的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5907,
+    "art": "stone_golem",
+    "name": "活動石魔",
+    "description": "活動版本，使用石魔的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5908,
+    "art": "leo",
+    "name": "活動里歐",
+    "description": "活動版本，使用里歐的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5909,
+    "art": "leo2",
+    "name": "活動裁判里歐",
+    "description": "活動版本，使用裁判里歐的外型。活動版的額外效果與觸發條件仍在核對。"
+  },
+  {
+    "id": 5910,
+    "art": "snowman",
+    "name": "活動雪人",
+    "description": "活動版雪人。活動加成依條件判定，SPE 尚未確認已套用至正式服入帳。"
+  }
+]
