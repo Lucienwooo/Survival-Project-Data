@@ -2,7 +2,7 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=3";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=7";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=8";
 
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -96,6 +96,7 @@ const searchInput = document.querySelector("#search-input");
 const elementFilter = document.querySelector("#filter-element");
 const categoryFilter = document.querySelector("#filter-category");
 const equipmentLevel = document.querySelector("#equipment-level");
+const equipmentFrame = document.querySelector("#equipment-frame");
 const skillOneFilter = document.querySelector("#filter-skill-one");
 const skillTwoFilter = document.querySelector("#filter-skill-two");
 const effectFilters = document.querySelector("#effect-filters");
@@ -203,6 +204,11 @@ categoryFilter.addEventListener("change", () => {
 });
 skillOneFilter.addEventListener("change", renderCards);
 skillTwoFilter.addEventListener("change", renderCards);
+function showEquipmentFrame() {
+    document.documentElement.dataset.equipmentFrame = equipmentFrame.value;
+}
+equipmentFrame.addEventListener("change", showEquipmentFrame);
+showEquipmentFrame();
 equipmentLevel.addEventListener("change", () => {
     updateEffectFilterState();
     renderSpecialSkillFilters();
@@ -2664,6 +2670,7 @@ function renderCharacterPanel(comparisonIndex) {
         const selection = state.slots[slot];
         button.disabled = !selection;
         button.classList.toggle("has-card", Boolean(selection));
+        button.classList.toggle("is-black", Boolean(selection?.isBlack));
         button.setAttribute("aria-pressed", String(Boolean(selection && state.equipmentApplied[slot])));
         button.setAttribute("aria-label", selection
             ? `${slot === "magic" ? "魔法" : slot === "weapon" ? "武器" : "防具"}：${selection.card.name_zh || selection.card.name_en}，能力${state.equipmentApplied[slot] ? "已套用" : "未套用"}`
