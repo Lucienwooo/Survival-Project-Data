@@ -362,6 +362,7 @@ button, select { color: inherit; }
 .activation-cell:has(.activation-pet-bonus) { flex-wrap: wrap; }
 .activation-pet-breakdown { color: var(--ink-soft); font-size: .85em; }
 .activation-pet-bonus { color: #e7d893; }
+html[data-theme="light"] .activation-pet-bonus { background: #484431; border-radius: 2px; }
 .black-card-toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; cursor: pointer; }
 .black-card-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--acid); }
 .compare-total-cell { min-height: 57px; align-items: flex-start; flex-direction: column; justify-content: flex-start; }
