@@ -1,0 +1,35 @@
+const guide = document.querySelector("#rank-guide");
+const toggle = guide.querySelector(".rank-guide-toggle");
+const icons = guide.querySelector(".rank-guide-icons");
+const list = guide.querySelector(".rank-guide-list");
+const rows = new Map([...list.querySelectorAll("tr[data-rank]")].map((row) => [row.dataset.rank, row]));
+let selected;
+
+function setOpen(open) {
+    list.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+}
+
+toggle.addEventListener("click", () => setOpen(list.hidden));
+
+icons.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-rank]");
+    const row = button && rows.get(button.dataset.rank);
+    if (!row) return;
+
+    if (selected) {
+        selected.button.setAttribute("aria-pressed", "false");
+        selected.row.removeAttribute("aria-current");
+    }
+    selected = { button, row };
+    button.setAttribute("aria-pressed", "true");
+    row.setAttribute("aria-current", "true");
+    setOpen(true);
+
+    // Scroll the results panel only, keeping the icon strip and page in place.
+    const panelTop = list.getBoundingClientRect().top;
+    const rowTop = row.getBoundingClientRect().top;
+    const headingHeight = list.querySelector("thead").offsetHeight;
+    const visibleHeight = list.clientHeight - headingHeight;
+    list.scrollTop += rowTop - panelTop - headingHeight - (visibleHeight - row.offsetHeight) / 2;
+});
