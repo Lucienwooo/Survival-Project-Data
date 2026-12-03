@@ -41,3 +41,4 @@
 - 2026-12-01 [Survival-Project-Data] 四屬精靈每 15 秒各出現 3 隻，依八方向旋轉播放與關閉偏好 | field-spirit-decoration.js、styles.css、四語 HTML、Pages
 - 2026-12-03 [Survival-Project-Data] 裝備圖鑑新增可選 SP 靜態框及大／小卡閃爍 | app.js (showEquipmentFrame)、styles.css (sp-card-glint)、images/card_effects、localization.js (loadPack)
 - 2026-12-03 [Survival-Project-Data] 隱藏重複寵物並同步顯示 15 張，修正選單卡圖與名稱排版，套用 GMApp 發動率與企鵝加成 | app.js (calculateRoomActivation、renderEquipmentPicker)、styles.css、四語 HTML
+- 2026-12-03 [Survival-Project-Data] 新增 0–32 階級圖示列、原版 100 ms 特效影格與繁中累積經驗展開表 | 四語 HTML、styles.css、images/rank-guide/

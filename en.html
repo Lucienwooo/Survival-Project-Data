@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=71">
+    <link rel="stylesheet" href="./styles.css?v=72">
     <script type="module" src="./app.js?v=97"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
@@ -73,6 +73,87 @@
             <button id="field-spirits-toggle" class="theme-toggle field-spirit-toggle" type="button" aria-pressed="true" aria-label="Spirit effects"><span class="field-spirit-label">Spirit effects</span></button>
         </div>
     </header>
+
+    <details class="rank-guide" id="rank-guide">
+        <summary>
+            <span class="rank-guide-label">Ranks and XP</span>
+            <span class="rank-guide-icons" aria-hidden="true">
+                <span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 2" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 3" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 4" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 5" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 6" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 7" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 8" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 9" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 10" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 11" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 12" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 13" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 14" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 15" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 16" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 17" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 18" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 19" aria-hidden="true"></span>
+                <span class="rank-guide-icon" style="--rank: 20" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 21; --rank-motion: url('./images/rank-guide/rank-21.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 22; --rank-motion: url('./images/rank-guide/rank-22.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 23; --rank-motion: url('./images/rank-guide/rank-23.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 24; --rank-motion: url('./images/rank-guide/rank-24.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 25; --rank-motion: url('./images/rank-guide/rank-25.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 26; --rank-motion: url('./images/rank-guide/rank-26.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 27; --rank-motion: url('./images/rank-guide/rank-27.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 28; --rank-motion: url('./images/rank-guide/rank-28.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 29; --rank-motion: url('./images/rank-guide/rank-29.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 30; --rank-motion: url('./images/rank-guide/rank-30.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span>
+                <span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span>
+            </span>
+        </summary>
+        <div class="rank-guide-list" tabindex="0" role="region" aria-label="Ranks and XP">
+            <table>
+                <thead><tr><th scope="col">Rank</th><th scope="col">Icon</th><th scope="col">Name</th><th scope="col">Cumulative XP</th></tr></thead>
+                <tbody>
+                    <tr><td>0</td><td><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>碎石</th><td>0</td></tr>
+                    <tr><td>1</td><td><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 1</th><td>1</td></tr>
+                    <tr><td>2</td><td><span class="rank-guide-icon" style="--rank: 2" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 2</th><td>50</td></tr>
+                    <tr><td>3</td><td><span class="rank-guide-icon" style="--rank: 3" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 3</th><td>100</td></tr>
+                    <tr><td>4</td><td><span class="rank-guide-icon" style="--rank: 4" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 4</th><td>200</td></tr>
+                    <tr><td>5</td><td><span class="rank-guide-icon" style="--rank: 5" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 1</th><td>400</td></tr>
+                    <tr><td>6</td><td><span class="rank-guide-icon" style="--rank: 6" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 2</th><td>800</td></tr>
+                    <tr><td>7</td><td><span class="rank-guide-icon" style="--rank: 7" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 3</th><td>1,600</td></tr>
+                    <tr><td>8</td><td><span class="rank-guide-icon" style="--rank: 8" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 4</th><td>2,400</td></tr>
+                    <tr><td>9</td><td><span class="rank-guide-icon" style="--rank: 9" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 1</th><td>3,200</td></tr>
+                    <tr><td>10</td><td><span class="rank-guide-icon" style="--rank: 10" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 2</th><td>6,400</td></tr>
+                    <tr><td>11</td><td><span class="rank-guide-icon" style="--rank: 11" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 3</th><td>12,800</td></tr>
+                    <tr><td>12</td><td><span class="rank-guide-icon" style="--rank: 12" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石王</th><td>25,600</td></tr>
+                    <tr><td>13</td><td><span class="rank-guide-icon" style="--rank: 13" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 1</th><td>51,200</td></tr>
+                    <tr><td>14</td><td><span class="rank-guide-icon" style="--rank: 14" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 2</th><td>102,400</td></tr>
+                    <tr><td>15</td><td><span class="rank-guide-icon" style="--rank: 15" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 3</th><td>204,800</td></tr>
+                    <tr><td>16</td><td><span class="rank-guide-icon" style="--rank: 16" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金王</th><td>409,600</td></tr>
+                    <tr><td>17</td><td><span class="rank-guide-icon" style="--rank: 17" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 1</th><td>819,200</td></tr>
+                    <tr><td>18</td><td><span class="rank-guide-icon" style="--rank: 18" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 2</th><td>1,638,400</td></tr>
+                    <tr><td>19</td><td><span class="rank-guide-icon" style="--rank: 19" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 3</th><td>3,276,800</td></tr>
+                    <tr><td>20</td><td><span class="rank-guide-icon" style="--rank: 20" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰王</th><td>6,553,600</td></tr>
+                    <tr><td>21</td><td><span class="rank-guide-icon" data-animated style="--rank: 21; --rank-motion: url('./images/rank-guide/rank-21.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 1</th><td>13,107,200</td></tr>
+                    <tr><td>22</td><td><span class="rank-guide-icon" data-animated style="--rank: 22; --rank-motion: url('./images/rank-guide/rank-22.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 2</th><td>26,214,400</td></tr>
+                    <tr><td>23</td><td><span class="rank-guide-icon" data-animated style="--rank: 23; --rank-motion: url('./images/rank-guide/rank-23.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 3</th><td>52,428,800</td></tr>
+                    <tr><td>24</td><td><span class="rank-guide-icon" data-animated style="--rank: 24; --rank-motion: url('./images/rank-guide/rank-24.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月王</th><td>104,857,600</td></tr>
+                    <tr><td>25</td><td><span class="rank-guide-icon" data-animated style="--rank: 25; --rank-motion: url('./images/rank-guide/rank-25.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 1</th><td>209,715,200</td></tr>
+                    <tr><td>26</td><td><span class="rank-guide-icon" data-animated style="--rank: 26; --rank-motion: url('./images/rank-guide/rank-26.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 2</th><td>419,430,400</td></tr>
+                    <tr><td>27</td><td><span class="rank-guide-icon" data-animated style="--rank: 27; --rank-motion: url('./images/rank-guide/rank-27.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 3</th><td>838,860,800</td></tr>
+                    <tr><td>28</td><td><span class="rank-guide-icon" data-animated style="--rank: 28; --rank-motion: url('./images/rank-guide/rank-28.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽王</th><td>1,677,721,600</td></tr>
+                    <tr><td>29</td><td><span class="rank-guide-icon" data-animated style="--rank: 29; --rank-motion: url('./images/rank-guide/rank-29.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 1</th><td>3,355,443,200</td></tr>
+                    <tr><td>30</td><td><span class="rank-guide-icon" data-animated style="--rank: 30; --rank-motion: url('./images/rank-guide/rank-30.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 2</th><td>6,710,886,400</td></tr>
+                    <tr><td>31</td><td><span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 3</th><td>13,421,772,800</td></tr>
+                    <tr><td>32</td><td><span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂王</th><td>26,843,545,600</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
 
     <main class="page-shell">
             <!-- 1989/06/04 --
