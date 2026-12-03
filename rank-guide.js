@@ -1,5 +1,5 @@
 const guide = document.querySelector("#rank-guide");
-const toggle = guide.querySelector(".rank-guide-toggle");
+const close = guide.querySelector(".rank-guide-close");
 const icons = guide.querySelector(".rank-guide-icons");
 const list = guide.querySelector(".rank-guide-list");
 const rows = new Map([...list.querySelectorAll("tr[data-rank]")].map((row) => [row.dataset.rank, row]));
@@ -7,10 +7,21 @@ let selected;
 
 function setOpen(open) {
     list.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
+    close.hidden = !open;
 }
 
-toggle.addEventListener("click", () => setOpen(list.hidden));
+function closeList() {
+    setOpen(false);
+    selected?.button.focus({ preventScroll: true });
+}
+
+close.addEventListener("click", closeList);
+guide.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !list.hidden) {
+        event.preventDefault();
+        closeList();
+    }
+});
 
 icons.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-rank]");

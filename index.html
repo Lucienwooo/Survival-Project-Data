@@ -32,9 +32,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=73">
+    <link rel="stylesheet" href="./styles.css?v=74">
     <script type="module" src="./app.js?v=97"></script>
-    <script type="module" src="./rank-guide.js?v=1"></script>
+    <script type="module" src="./rank-guide.js?v=2"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
 <body>
@@ -77,9 +77,9 @@
 
     <section class="rank-guide" id="rank-guide" aria-label="階級與經驗">
         <div class="rank-guide-bar">
-            <button type="button" class="rank-guide-toggle" aria-controls="rank-guide-list" aria-expanded="false">階級與經驗</button>
             <div class="rank-guide-icons" role="group" aria-label="階級與經驗">
                 <button type="button" class="rank-guide-pick" data-rank="0" aria-label="碎石" title="碎石" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></button>
+                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-0.png" alt="" aria-hidden="true">
                 <button type="button" class="rank-guide-pick" data-rank="1" aria-label="翡翠 1" title="翡翠 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="2" aria-label="翡翠 2" title="翡翠 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 2" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="3" aria-label="翡翠 3" title="翡翠 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 3" aria-hidden="true"></span></button>
@@ -92,10 +92,12 @@
                 <button type="button" class="rank-guide-pick" data-rank="10" aria-label="蛋白石 2" title="蛋白石 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 10" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="11" aria-label="蛋白石 3" title="蛋白石 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 11" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="12" aria-label="蛋白石王" title="蛋白石王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 12" aria-hidden="true"></span></button>
+                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-12.png" alt="" aria-hidden="true">
                 <button type="button" class="rank-guide-pick" data-rank="13" aria-label="黃金 1" title="黃金 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 13" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="14" aria-label="黃金 2" title="黃金 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 14" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="15" aria-label="黃金 3" title="黃金 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 15" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="16" aria-label="黃金王" title="黃金王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 16" aria-hidden="true"></span></button>
+                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-16.png" alt="" aria-hidden="true">
                 <button type="button" class="rank-guide-pick" data-rank="17" aria-label="星辰 1" title="星辰 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 17" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="18" aria-label="星辰 2" title="星辰 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 18" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="19" aria-label="星辰 3" title="星辰 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 19" aria-hidden="true"></span></button>
@@ -113,6 +115,7 @@
                 <button type="button" class="rank-guide-pick" data-rank="31" aria-label="靈魂 3" title="靈魂 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="32" aria-label="靈魂王" title="靈魂王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span></button>
             </div>
+            <button type="button" class="rank-guide-close" aria-label="收合階級列表" title="收合階級列表" hidden>×</button>
         </div>
         <div class="rank-guide-list" id="rank-guide-list" hidden tabindex="0" role="region" aria-label="階級與經驗">
             <table>
