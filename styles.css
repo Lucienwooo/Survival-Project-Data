@@ -161,10 +161,15 @@ html[data-theme="light"] .rank-guide-bar::after { filter: drop-shadow(0 0 1px #7
     justify-content: safe center;
     min-width: 0;
     overflow: auto hidden;
-    padding-inline: 4px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--muted) var(--surface);
+    padding-inline: 16px;
+    scrollbar-width: none;
+    user-select: none;
 }
+.rank-guide-icons::-webkit-scrollbar { display: none; }
+.rank-guide-icons[data-scrollable] .rank-guide-pick,
+.rank-guide-icons[data-scrollable] { cursor: grab; }
+.rank-guide-icons[data-dragging] .rank-guide-pick,
+.rank-guide-icons[data-dragging] { cursor: grabbing; }
 .rank-guide-arrow {
     flex: 0 0 22px;
     width: 22px;
