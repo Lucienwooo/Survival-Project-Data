@@ -40,3 +40,4 @@
 - 2026-12-01 [Survival-Project-Data] 四語圖鑑使用新的 SPE 瀏覽器分頁圖示 | favicon.ico、index.html、en.html、ja.html、ko.html
 - 2026-12-01 [Survival-Project-Data] 四屬精靈每 15 秒各出現 3 隻，依八方向旋轉播放與關閉偏好 | field-spirit-decoration.js、styles.css、四語 HTML、Pages
 - 2026-12-03 [Survival-Project-Data] 裝備圖鑑新增可選 SP 靜態框及大／小卡閃爍 | app.js (showEquipmentFrame)、styles.css (sp-card-glint)、images/card_effects、localization.js (loadPack)
+- 2026-12-03 [Survival-Project-Data] 隱藏重複寵物並同步顯示 15 張，修正選單卡圖與名稱排版，套用 GMApp 發動率與企鵝加成 | app.js (calculateRoomActivation、renderEquipmentPicker)、styles.css、四語 HTML

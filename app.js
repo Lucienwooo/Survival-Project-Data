@@ -87,10 +87,14 @@ let previewPets = [
     ["santa_pet", "聖誕老人", "跟隨主人，出現場地精靈卡時會自動回收。"],
     ["skull_mage", "骷髏法師"], ["goblin_shaman", "哥布林法師"], ["magma_golem", "地獄火魔"],
     ["stone_golem", "石魔"], ["dog", "米格魯"], ["fire_dragon", "火龍"], ["pig", "花豬"],
-    ["penguin", "魔法企鵝"], ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"],
-    ["angel_slime_green", "天使綠史萊姆"], ["angel_slime_purple", "天使紫史萊姆"],
-    ["angel_slime_blue", "天使藍史萊姆"]
+    ["penguin", "魔法企鵝", "魔法卡的特殊技能發動率增加 10 個百分點。"],
+    ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"]
 ].map(([art, name, description]) => ({ art, name, description }));
+const ROOM_ACTIVATION = {
+    magic: { base: 50, max: 100 },
+    weapon: { base: 70, max: 110 },
+    armor: { base: 70, max: 110 }
+};
 const comparisonStates = [createComparisonState()];
 let syncPrimaryPreviewCharacter;
 const searchInput = document.querySelector("#search-input");
@@ -386,11 +390,12 @@ async function loadPetCatalog() {
             || typeof pet.name !== "string" || typeof pet.description !== "string")) {
             throw new Error("Invalid pet catalog");
         }
-        previewPets = incoming;
+        // Keep the archival variants in the data, but hide the duplicate run in the preview.
+        previewPets = incoming.filter(({ id }) => id < 5100 || id > 5910);
         document.querySelector("#stat-pets").textContent = previewPets.length;
         comparisonStates.forEach((state, index) => {
             if (!state.pet) return;
-            state.pet = incoming.find((pet) => pet.art === state.pet.art) ?? state.pet;
+            state.pet = previewPets.find((pet) => pet.art === state.pet.art) ?? state.pet;
             const panel = document.querySelector(`.compare-panel[data-comparison-index="${index}"]`);
             if (panel) renderPetSlot(panel, state, index);
         });
@@ -2302,6 +2307,7 @@ function renderPetSlot(panel, state, comparisonIndex) {
     remove.addEventListener("click", () => {
         state.pet = null;
         renderPetSlot(panel, state, comparisonIndex);
+        renderCompareActivation(comparisonIndex);
         content.querySelector("button")?.focus();
     });
     heading.append(name, remove);
@@ -2346,12 +2352,13 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
     if (!panel || !state || state.locked) return;
 
     equipmentPickerAnchor = anchor;
+    equipmentPickerGrid.classList.toggle("is-pet-picker", slot === "pet");
     if (slot === "pet") {
         equipmentPickerTitle.textContent = "選擇寵物卡";
         equipmentPickerGrid.replaceChildren(...previewPets.map((pet) => {
             const option = document.createElement("button");
             option.type = "button";
-            option.className = "equipment-picker-option";
+            option.className = "equipment-picker-option equipment-pet-option";
             option.setAttribute("aria-label", pet.name);
             option.title = pet.name;
             const art = document.createElement("div");
@@ -2365,6 +2372,7 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
                 closeEquipmentPicker();
                 state.pet = pet;
                 renderPetSlot(panel, state, comparisonIndex);
+                renderCompareActivation(comparisonIndex);
                 panel.querySelector(".compare-pet .compare-empty-open")?.focus();
             });
             return option;
@@ -2424,7 +2432,8 @@ function renderCompareActivation(comparisonIndex) {
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     const state = comparisonStates[comparisonIndex];
     if (!panel || !state) return;
-    for (const slot of ["magic", "weapon", "armor"]) {
+    const rates = calculateRoomActivation(state.slots, selectedCharacterElement(comparisonIndex), state.pet?.art === "penguin");
+    for (const slot of Object.keys(ROOM_ACTIVATION)) {
         const cell = panel.querySelector(`#compare-activation-list${comparisonIndex ? "-2" : ""} [data-slot="${slot}"]`);
         const selection = state.slots[slot];
         if (!selection) {
@@ -2448,19 +2457,37 @@ function renderCompareActivation(comparisonIndex) {
 
         const rate = document.createElement("strong");
         rate.className = "activation-rate-value";
-        rate.textContent = `${formatPercent(calculateActivationRate(slot, selection, comparisonIndex))}%`;
+        const { roomRate, withoutPet, petBonus } = rates[slot];
+        // GMApp shows room values up to 110. This preview shows the effective probability.
+        rate.textContent = `${Math.min(100, roomRate)}%`;
+        if (petBonus) {
+            const breakdown = document.createElement("span");
+            breakdown.className = "activation-pet-breakdown";
+            const bonus = document.createElement("span");
+            bonus.className = "activation-pet-bonus";
+            bonus.textContent = `+${petBonus}`;
+            breakdown.append(`(${withoutPet}`, bonus, ")");
+            rate.append(breakdown);
+        }
         cell.replaceChildren(toggleLabel, rate);
     }
 }
 
-function calculateActivationRate(slot, selection, comparisonIndex) {
-    const baseRate = { magic: 30, weapon: 50, armor: 50 }[slot];
-    const levelBonus = 30 * (Number(selection.level) - 1) / 8;
-    const elementBonus = selectedCharacterElement(comparisonIndex) === selection.card.element ? 10 : 0;
-    const goldBonus = selection.isBlack ? 0 : 10;
-    const hasFullGoldSet = Object.values(comparisonStates[comparisonIndex].slots).every((item) => item && !item.isBlack);
-    const fullGoldSetBonus = hasFullGoldSet ? 10 : 0;
-    return Math.min(100, baseRate + levelBonus + elementBonus + goldBonus + fullGoldSetBonus);
+function calculateRoomActivation(slots, characterElement, magicPenguin) {
+    const equipped = Object.keys(ROOM_ACTIVATION).map((slot) => slots[slot]);
+    const complete = equipped.every(Boolean);
+    const sameElement = complete && equipped.every(({ card }) => card.element === equipped[0].card.element);
+    const allGold = complete && equipped.every(({ isBlack }) => !isBlack);
+    const outfitBonus = (sameElement ? 10 : 0) + (allGold ? 10 : 0);
+    return Object.fromEntries(Object.entries(ROOM_ACTIVATION).map(([slot, { base, max }]) => {
+        const selection = slots[slot];
+        if (!selection) return [slot, null];
+        const goldBonus = selection.isBlack ? 0 : 10;
+        const characterBonus = selection.card.element === characterElement ? 10 : 0;
+        const withoutPet = base + goldBonus + characterBonus + outfitBonus;
+        const petBonus = slot === "magic" && magicPenguin ? 10 : 0;
+        return [slot, { roomRate: Math.min(max, withoutPet + petBonus), withoutPet, petBonus }];
+    }));
 }
 
 function selectedCharacterElement(comparisonIndex) {
