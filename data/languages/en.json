@@ -1,4 +1,9 @@
 {
+  "自訂金額（美元）": "Custom amount (USD)",
+  "請在 PayPal 付款頁輸入上方選擇的美元金額。贊助完全自願。": "Please enter the selected USD amount on PayPal. Support is entirely optional.",
+  "請輸入美元金額，最多兩位小數。": "Enter a USD amount with up to two decimal places.",
+  "最低贊助金額為 USD$0.99。": "The minimum contribution is USD$0.99.",
+  "減少擊退幅度": "Reduced knockback",
   "--次": "--times",
   "./images/card_effects/未啟用卡牌位置.png": "./images/card_effects/Card position not enabled.png",
   "./images/角色動作/character-preview-thumbnails.png": "./images/character-action/character-preview-thumbnails.png",

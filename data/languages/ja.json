@@ -1,4 +1,9 @@
 {
+  "自訂金額（美元）": "任意の金額（米ドル）",
+  "請在 PayPal 付款頁輸入上方選擇的美元金額。贊助完全自願。": "PayPal の決済画面で選択した米ドル金額を入力してください。支援は任意です。",
+  "請輸入美元金額，最多兩位小數。": "米ドル金額を小数第2位までで入力してください。",
+  "最低贊助金額為 USD$0.99。": "最低支援額は USD$0.99 です。",
+  "減少擊退幅度": "ノックバック減少",
   "--次": "--回",
   "./images/card_effects/未啟用卡牌位置.png": "./images/card_Effects/カードの位置が有効になっていません.png",
   "./images/角色動作/character-preview-thumbnails.png": "./images/character-action/character-preview-thumbnails.png",

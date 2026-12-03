@@ -1,4 +1,9 @@
 {
+  "自訂金額（美元）": "직접 입력 (미국 달러)",
+  "請在 PayPal 付款頁輸入上方選擇的美元金額。贊助完全自願。": "PayPal 결제 페이지에 선택한 미국 달러 금액을 입력하세요. 후원은 자발적입니다.",
+  "請輸入美元金額，最多兩位小數。": "미국 달러 금액을 소수점 둘째 자리까지 입력하세요.",
+  "最低贊助金額為 USD$0.99。": "최소 후원 금액은 USD$0.99입니다.",
+  "減少擊退幅度": "넉백 감소",
   "--次": "--times",
   "./images/card_effects/未啟用卡牌位置.png": "./images/card_ Effects/카드 위치가 활성화되지 않았습니다.png",
   "./images/角色動作/character-preview-thumbnails.png": "./images/character-action/character-preview-thumbnails.png",

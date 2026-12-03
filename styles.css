@@ -1006,3 +1006,12 @@ html[data-theme="light"] .footer-visits img { filter: invert(1); }
     .field-spirit-toggle[aria-pressed="true"] { color: var(--acid); }
     .field-spirit-toggle:hover { color: var(--deep); }
 }
+
+.functional-cards-panel { margin-bottom: 24px; padding: clamp(12px, 3vw, 24px); border: 1px solid var(--line); background: var(--surface); }
+.functional-cards-panel h2 { margin: 0; }
+.functional-cards-panel h3 { margin: 16px 0 8px; }
+.functional-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.functional-card-grid li { display: grid; grid-template-columns: 50px 1fr; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--line); }
+.functional-card-grid img { display: block; object-fit: contain; }
+.functional-card-grid h4 { margin: 0 0 4px; }
+.functional-card-grid p { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.55; }

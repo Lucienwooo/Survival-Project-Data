@@ -1,9 +1,10 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
-import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=3";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=8";
+import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=4";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=9";
 
+const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
 const PET_CATALOG_URL = new URL("./data/pet-effects.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
@@ -15,11 +16,8 @@ const DINGDANG_UNIT = 10000000;
 const MAGIC_DAMAGE_BASE = 92;
 const SUPPORT_CONFIG = {
     paypalCheckoutUrl: "https://www.paypal.com/ncp/payment/EZ3B823665D82",
-    currency: "TWD",
-    currencySymbol: "NT$",
-    minAmount: 50,
-    presetAmounts: [50, 100],
-    defaultAmount: 50
+    minimumCents: 99,
+    presetCents: [99, 299]
 };
 const EXCHANGE_RATE_URL = "https://open.er-api.com/v6/latest/TWD";
 const EXCHANGE_RATE_CACHE_KEY = "sp-card-exchange-rates-twd";
@@ -44,7 +42,7 @@ const effectLabels = {
     attack_time: ["增加攻擊時間", "減少攻擊時間"],
     attack_wait: ["攻擊等待增加", "攻擊等待減少"],
     attack_damage: ["攻擊傷害增加", "攻擊傷害減少"],
-    attack_delay: ["增加攻擊延遲", "減少攻擊延遲"],
+    attack_delay: ["增加擊退幅度", "減少擊退幅度"],
     defense_time: ["增加防禦時間", "減少防禦時間"],
     evasion_time: ["增加閃避時間", "減少閃避時間"],
     mp_consumption: ["增加MP消耗", "減少MP消耗"],
@@ -57,6 +55,8 @@ const effectLabels = {
     acceleration: ["增加加速度", "減少加速度"]
 };
 const effectLabelAliases = {
+    "增加攻擊延遲": { key: "attack_delay", increase: true },
+    "減少攻擊延遲": { key: "attack_delay", increase: false },
     "攻擊延遲減少": { key: "attack_delay", increase: false },
     "攻擊延遲增加": { key: "attack_delay", increase: true },
     "加速度增加": { key: "acceleration", increase: true },
@@ -118,6 +118,8 @@ const simulatorPanel = document.querySelector("#enhancement-simulator-panel");
 const currencyToggle = document.querySelector("#toggle-currency");
 const currencyPanel = document.querySelector("#currency-panel");
 const catalogView = document.querySelector("#catalog-view");
+const functionalCardsToggle = document.querySelector("#toggle-functional-cards");
+const functionalCardsPanel = document.querySelector("#functional-cards-panel");
 const exchangeRateStatus = document.querySelector("#exchange-rate-status");
 const equipmentPickerDialog = document.querySelector("#equipment-picker-dialog");
 const equipmentPickerGrid = equipmentPickerDialog.querySelector(".equipment-picker-grid");
@@ -153,6 +155,12 @@ simulatorToggle.addEventListener("click", () => {
     simulatorToggle.setAttribute("aria-expanded", String(showSimulator));
 });
 currencyToggle.addEventListener("click", toggleCurrencyView);
+functionalCardsToggle.addEventListener("click", () => {
+    const showCards = functionalCardsPanel.hidden;
+    if (showCards && !currencyPanel.hidden) toggleCurrencyView();
+    functionalCardsPanel.hidden = !showCards;
+    functionalCardsToggle.setAttribute("aria-expanded", String(showCards));
+});
 document.querySelectorAll("[data-currency-input]").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
 // 1989/06/04
 document.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -187,7 +195,7 @@ const supportAmountOptions = document.querySelector("#support-amount-options");
 const supportCustomButton = document.querySelector("#support-custom-button");
 const supportCustomField = document.querySelector("#support-custom-field");
 const supportCustomInput = document.querySelector("#support-custom-amount");
-const supportSelectedAmount = document.querySelector("#support-selected-amount");
+const supportSelectedAmount = document.querySelector("#support-amount-value");
 const supportStatus = document.querySelector("#support-status");
 const supportPaypalLink = document.querySelector("#support-paypal-link");
 document.querySelector("#open-sponsor").addEventListener("click", () => sponsorDialog.showModal());
@@ -272,6 +280,7 @@ sponsorDialog.addEventListener("click", (event) => {
 });
 
 const catalogReady = loadCatalog();
+loadFunctionalCards();
 initializeLocalization(() => {
     walineInstance?.update({ lang: commentLanguage(), path: walinePath, dark: walineDarkSelector });
     formatWalineRegions();
@@ -281,12 +290,58 @@ initializeLocalization(() => {
 });
 initializePlayerComments(catalogReady);
 
+async function loadFunctionalCards() {
+    const status = document.querySelector("#functional-cards-status");
+    const groupsContainer = document.querySelector("#functional-cards-groups");
+
+    try {
+        const response = await fetch(FUNCTIONAL_CARDS_URL);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const groups = await response.json();
+        document.querySelector("#stat-functional-cards").textContent = groups.reduce((count, group) => count + group.cards.length, 0);
+
+        for (const group of groups) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+            heading.textContent = group.heading;
+            const grid = document.createElement("ul");
+            grid.className = "functional-card-grid";
+
+            for (const card of group.cards) {
+                const entry = document.createElement("li");
+                const image = document.createElement("img");
+                image.src = new URL(card.art, ART_BASE_URL).href;
+                image.alt = "";
+                image.loading = "lazy";
+                image.width = 50;
+                image.height = 93;
+                const details = document.createElement("div");
+                const name = document.createElement("h4");
+                name.textContent = card.name;
+                const description = document.createElement("p");
+                description.textContent = card.description;
+                details.append(name, description);
+                entry.append(image, details);
+                grid.append(entry);
+            }
+
+            section.append(heading, grid);
+            groupsContainer.append(section);
+        }
+        status.hidden = true;
+    } catch (error) {
+        console.error("Unable to load functional cards:", error);
+        status.dataset.state = "error";
+        status.textContent = "無法讀取功能卡資料";
+    }
+}
 function initializeSupportPayment() {
-    const presetButtons = SUPPORT_CONFIG.presetAmounts.map((amount) => {
+    const formatAmount = (cents) => "USD$" + (cents / 100).toFixed(2);
+    const presetButtons = SUPPORT_CONFIG.presetCents.map((amount) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "support-amount-btn";
-        button.textContent = `${SUPPORT_CONFIG.currencySymbol}${amount}`;
+        button.textContent = formatAmount(amount);
         button.setAttribute("aria-pressed", "false");
         button.addEventListener("click", () => selectSupportAmount(button));
         supportAmountOptions.insertBefore(button, supportCustomButton);
@@ -308,28 +363,19 @@ function initializeSupportPayment() {
     }
 
     function updateSupportPaymentState(showInputError = false) {
-        let amount = selectedPreset
-            ? SUPPORT_CONFIG.presetAmounts[presetButtons.indexOf(selectedPreset)]
-            : null;
+        const raw = supportCustomInput.value.trim();
+        const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(raw);
+        const amount = useCustomAmount
+            ? (parts ? Number(parts[1]) * 100 + Number((parts[2] ?? "").padEnd(2, "0")) : NaN)
+            : SUPPORT_CONFIG.presetCents[presetButtons.indexOf(selectedPreset)];
+        const valid = Number.isSafeInteger(amount) && amount >= SUPPORT_CONFIG.minimumCents;
+        supportSelectedAmount.textContent = valid ? formatAmount(amount) : "尚未輸入";
+        supportCustomInput.setAttribute("aria-invalid", String(showInputError && !valid && Boolean(raw)));
         let amountError = "";
-
-        if (useCustomAmount) {
-            const rawAmount = supportCustomInput.value.trim();
-            if (!rawAmount) {
-                amountError = showInputError ? "請輸入贊助金額" : "";
-            } else if (!/^-?\d+$/.test(rawAmount)) {
-                amountError = `請輸入整數金額（最低 ${SUPPORT_CONFIG.currencySymbol}${SUPPORT_CONFIG.minAmount}）`;
-            } else {
-                amount = Number(rawAmount);
-                if (!Number.isSafeInteger(amount) || amount < SUPPORT_CONFIG.minAmount) {
-                    amountError = `最低贊助金額為 ${SUPPORT_CONFIG.currencySymbol}${SUPPORT_CONFIG.minAmount}`;
-                }
-            }
-            supportSelectedAmount.textContent = Number.isSafeInteger(amount)
-                ? `贊助金額：${SUPPORT_CONFIG.currencySymbol}${amount.toLocaleString("zh-TW")}`
-                : "贊助金額：尚未輸入";
-        } else {
-            supportSelectedAmount.textContent = `贊助金額：${SUPPORT_CONFIG.currencySymbol}${amount.toLocaleString("zh-TW")}`;
+        if (showInputError && !valid) {
+            if (!raw) amountError = "請輸入贊助金額";
+            else if (!parts) amountError = "請輸入美元金額，最多兩位小數。";
+            else amountError = "最低贊助金額為 USD$0.99。";
         }
 
         let paypalCheckoutUrl = "";
@@ -347,9 +393,7 @@ function initializeSupportPayment() {
         const configurationError = paypalCheckoutUrl
             ? ""
             : "請在 app.js 的 SUPPORT_CONFIG 設定有效的 PayPal 官方付款連結。";
-        const canDonate = Number.isSafeInteger(amount)
-            && amount >= SUPPORT_CONFIG.minAmount
-            && Boolean(paypalCheckoutUrl);
+        const canDonate = valid && Boolean(paypalCheckoutUrl);
 
         supportStatus.textContent = amountError || configurationError;
         supportPaypalLink.setAttribute("aria-disabled", String(!canDonate));
@@ -359,18 +403,9 @@ function initializeSupportPayment() {
             : "#";
     }
 
-    const defaultButton = presetButtons[SUPPORT_CONFIG.presetAmounts.indexOf(SUPPORT_CONFIG.defaultAmount)];
+    const defaultButton = presetButtons[0];
     if (defaultButton) selectSupportAmount(defaultButton);
     supportCustomButton.addEventListener("click", () => selectSupportAmount(supportCustomButton, true));
-    supportCustomInput.addEventListener("beforeinput", (event) => {
-        if (event.inputType.startsWith("insert") && event.data && /\D/.test(event.data)) {
-            event.preventDefault();
-        }
-    });
-    supportCustomInput.addEventListener("paste", (event) => {
-        const pastedText = event.clipboardData.getData("text");
-        if (!/^\d+$/.test(pastedText)) event.preventDefault();
-    });
     supportCustomInput.addEventListener("input", () => updateSupportPaymentState(true));
     supportPaypalLink.addEventListener("click", (event) => {
         if (supportPaypalLink.getAttribute("aria-disabled") === "true") {
@@ -602,7 +637,12 @@ function scaleStatToLevelNine(value, level) {
 }
 
 function getStatsForLevel(card, level) {
-    return Object.fromEntries(Object.entries(card.stats || {}).map(([key, value]) => [key, scaleStatToLevel(value, level)]));
+    const stats = { ...card.stats };
+    if (Number(card.id) === 1224 && Number.isFinite(stats.attack_speed)) {
+        stats.acceleration ??= stats.attack_speed;
+        delete stats.attack_speed;
+    }
+    return Object.fromEntries(Object.entries(stats).map(([key, value]) => [key, scaleStatToLevel(value, level)]));
 }
 
 function getCustomStatLines(card) {
@@ -827,11 +867,11 @@ function getCardTextLines(card, group, level = "9") {
             ...getCustomStatLines(card)
         ];
     }
-    if (Array.isArray(card._text_overrides?.[group])) return [...card._text_overrides[group]];
-    return [
+    const lines = Array.isArray(card._text_overrides?.[group]) ? card._text_overrides[group] : [
         ...Object.entries(card.special_stats || {}).map(([key, value]) => formatStatLine(key, value)),
         ...(card.special_skills || [])
     ];
+    return ["bow", "wand"].includes(card.art_subtype) ? lines.filter((line) => !line.includes("石像皮膚")) : [...lines];
 }
 
 function formatStatLine(key, value) {

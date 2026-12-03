@@ -32,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=75">
-    <script type="module" src="./app.js?v=97"></script>
+    <link rel="stylesheet" href="./styles.css?v=76">
+    <script type="module" src="./app.js?v=99"></script>
     <script type="module" src="./rank-guide.js?v=3"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
@@ -71,13 +71,13 @@
                 </select>
             </div>
             <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切換至淺色主題" aria-pressed="false"><span aria-hidden="true">☾</span></button>
-            <button id="field-spirits-toggle" class="theme-toggle field-spirit-toggle" type="button" aria-pressed="true" aria-label="精霊アニメ"><span class="field-spirit-label">精霊アニメ</span></button>
+            <button id="field-spirits-toggle" class="theme-toggle field-spirit-toggle" type="button" aria-pressed="true" aria-label="精靈動畫"><span class="field-spirit-label">精靈動畫</span></button>
         </div>
     </header>
 
-    <section class="rank-guide" id="rank-guide" aria-label="階級と経験値">
+    <section class="rank-guide" id="rank-guide" aria-label="階級與經驗">
         <div class="rank-guide-bar">
-            <div class="rank-guide-icons" role="group" aria-label="階級と経験値">
+            <div class="rank-guide-icons" role="group" aria-label="階級與經驗">
                 <button type="button" class="rank-guide-pick" data-rank="0" aria-label="碎石" title="碎石" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></button>
                 <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-0.png" alt="" aria-hidden="true">
                 <button type="button" class="rank-guide-pick" data-rank="1" aria-label="翡翠 1" title="翡翠 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></button>
@@ -115,11 +115,11 @@
                 <button type="button" class="rank-guide-pick" data-rank="31" aria-label="靈魂 3" title="靈魂 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span></button>
                 <button type="button" class="rank-guide-pick" data-rank="32" aria-label="靈魂王" title="靈魂王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span></button>
             </div>
-            <button type="button" class="rank-guide-close" aria-label="階級一覧を閉じる" title="階級一覧を閉じる" hidden>×</button>
+            <button type="button" class="rank-guide-close" aria-label="收合階級列表" title="收合階級列表" hidden>×</button>
         </div>
-        <div class="rank-guide-list" id="rank-guide-list" hidden tabindex="0" role="region" aria-label="階級と経験値">
+        <div class="rank-guide-list" id="rank-guide-list" hidden tabindex="0" role="region" aria-label="階級與經驗">
             <table>
-                <thead><tr><th scope="col">階級</th><th scope="col">アイコン</th><th scope="col">名称</th><th scope="col">累計経験値</th></tr></thead>
+                <thead><tr><th scope="col">階級</th><th scope="col">圖示</th><th scope="col">名稱</th><th scope="col">累積經驗</th></tr></thead>
                 <tbody>
                     <tr data-rank="0"><td>0</td><td><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>碎石</th><td>0</td></tr>
                     <tr data-rank="1"><td>1</td><td><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 1</th><td>1</td></tr>
@@ -185,6 +185,7 @@
                 <div class="stat-block"><strong id="stat-total">--</strong><span>裝備卡數量</span></div>
                 <div class="stat-block"><strong id="stat-pets">--</strong><span>寵物卡</span></div>
                 <div class="stat-block"><strong>0</strong><span>功能卡</span></div>
+                <button id="toggle-functional-cards" class="stat-block data-version-button" type="button" aria-controls="functional-cards-panel" aria-expanded="false"><strong id="stat-functional-cards">--</strong><span>功能卡</span></button>
                 <button id="open-data-version" class="stat-block data-version-button" type="button" aria-haspopup="dialog" aria-controls="data-version-dialog"><strong>01</strong><span>資料版本</span></button>
             </div>
             <div class="intro-index" aria-hidden="true">SP<br><span>001</span></div>
@@ -197,6 +198,11 @@
             </div>
         </section>
 
+        <section id="functional-cards-panel" class="functional-cards-panel" aria-labelledby="functional-cards-heading" hidden>
+            <h2 id="functional-cards-heading">功能卡</h2>
+            <p id="functional-cards-status" class="load-status" role="status">正在讀取卡片資料...</p>
+            <div id="functional-cards-groups"></div>
+        </section>
         <div id="catalog-view">
         <section id="enhancement-simulator-panel" class="enhancement-simulator-panel" aria-labelledby="enhancement-simulator-heading" hidden>
             <div class="enhancement-simulator-content">
@@ -623,19 +629,19 @@
                 <img class="sponsor-qr" src="./images/mimic-sponsor-qr.png" alt="贊助付款 QR code" width="512" height="512">
             </section>
             <section class="sponsor-section support-section" aria-labelledby="support-heading">
-                <h3 id="support-heading">支持 Survival Project Data</h3>
+                <h3 id="support-heading">支持 Survival Project: Einherjar 圖鑑</h3>
                 <p>如果這個網站對你有幫助，歡迎請我喝杯咖啡 &#9749;</p>
                 <div id="support-amount-options" class="support-amount-options" role="group" aria-label="選擇贊助金額">
                     <button id="support-custom-button" class="support-amount-btn" type="button" aria-controls="support-custom-field" aria-pressed="false">自訂金額</button>
                 </div>
                 <label id="support-custom-field" class="support-custom-field" for="support-custom-amount" hidden>
-                    <span>自訂金額（新台幣）</span>
-                    <input id="support-custom-amount" class="support-custom-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="輸入金額" autocomplete="off" aria-describedby="support-status">
+                    <span>自訂金額（美元）</span>
+                    <input id="support-custom-amount" class="support-custom-input" type="text" inputmode="decimal" maxlength="12" placeholder="輸入金額" autocomplete="off" aria-describedby="support-status">
                 </label>
-                <p id="support-selected-amount" class="support-selected-amount" aria-live="polite">贊助金額：NT$50</p>
+                <p id="support-selected-amount" class="support-selected-amount" aria-live="polite">贊助金額：<span id="support-amount-value">USD$0.99</span></p>
                 <a id="support-paypal-link" class="support-paypal-btn is-disabled" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">使用 PayPal 贊助</a>
                 <p id="support-status" class="support-status" role="status" aria-live="polite">請在 app.js 的 SUPPORT_CONFIG 設定有效的 PayPal 官方付款連結。</p>
-                <p class="support-note">PayPal 付款頁需再次輸入上方選擇的金額，並確認以新台幣（TWD）付款。贊助完全自願。</p>
+                <p class="support-note">請在 PayPal 付款頁輸入上方選擇的美元金額。贊助完全自願。</p>
             </section>
             <p class="sponsor-signature">By Lucienwooo</p>
         </div>

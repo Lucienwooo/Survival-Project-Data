@@ -52,7 +52,6 @@ const meleeEffects = [
 const rangedEffects = [
     ...attackEffects,
     ["幽靈射擊", "chance", []],
-    ["石像皮膚", "chance", []],
     ["三連射", "chance", []],
     damageReflect,
 ];
