@@ -45,3 +45,4 @@
 - 2026-12-03 [Survival-Project-Data] 階級圖示改為緊湊單列與逐階定位高亮，驗證桌面及手機操作 | 四語 HTML、rank-guide.js、styles.css
 - 2026-12-03 [Survival-Project-Data] 階級列加入原版三組箭頭與淡白外框，移除左側總開關，直接點階級展開並定位 | 四語 HTML、rank-guide.js、styles.css、images/rank-guide/
 - 2026-12-03 [Survival-Project-Data] 隱藏階級列橫向捲軸並支援滑鼠拖曳與原生觸控滑動，拖曳不觸發圖示 | rank-guide.js、styles.css、四語 HTML
+- 2026-12-06 [Survival-Project-Data] 移除重複功能卡統計，新增寵物卡展示與四語能力說明 | 四語 HTML、app.js (loadPetCatalog、renderCardGroups)、data/languages/

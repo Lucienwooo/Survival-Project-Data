@@ -32,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=76">
-    <script type="module" src="./app.js?v=99"></script>
+    <link rel="stylesheet" href="./styles.css?v=77">
+    <script type="module" src="./app.js?v=100"></script>
     <script type="module" src="./rank-guide.js?v=3"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
@@ -183,8 +183,7 @@
             </div>
             <div class="intro-stats" aria-label="圖鑑資料統計">
                 <div class="stat-block"><strong id="stat-total">--</strong><span>裝備卡數量</span></div>
-                <div class="stat-block"><strong id="stat-pets">--</strong><span>寵物卡</span></div>
-                <div class="stat-block"><strong>0</strong><span>功能卡</span></div>
+                <button id="toggle-pet-cards" class="stat-block data-version-button" type="button" aria-controls="pet-cards-panel" aria-expanded="false"><strong id="stat-pets">--</strong><span>寵物卡</span></button>
                 <button id="toggle-functional-cards" class="stat-block data-version-button" type="button" aria-controls="functional-cards-panel" aria-expanded="false"><strong id="stat-functional-cards">--</strong><span>功能卡</span></button>
                 <button id="open-data-version" class="stat-block data-version-button" type="button" aria-haspopup="dialog" aria-controls="data-version-dialog"><strong>01</strong><span>資料版本</span></button>
             </div>
@@ -198,6 +197,11 @@
             </div>
         </section>
 
+        <section id="pet-cards-panel" class="functional-cards-panel" aria-labelledby="pet-cards-heading" hidden>
+            <h2 id="pet-cards-heading">寵物卡</h2>
+            <p id="pet-cards-status" class="load-status" role="status">正在讀取卡片資料...</p>
+            <div id="pet-cards-groups"></div>
+        </section>
         <section id="functional-cards-panel" class="functional-cards-panel" aria-labelledby="functional-cards-heading" hidden>
             <h2 id="functional-cards-heading">功能卡</h2>
             <p id="functional-cards-status" class="load-status" role="status">正在讀取卡片資料...</p>

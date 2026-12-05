@@ -2,7 +2,7 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=4";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=9";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=10";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
@@ -118,8 +118,10 @@ const simulatorPanel = document.querySelector("#enhancement-simulator-panel");
 const currencyToggle = document.querySelector("#toggle-currency");
 const currencyPanel = document.querySelector("#currency-panel");
 const catalogView = document.querySelector("#catalog-view");
-const functionalCardsToggle = document.querySelector("#toggle-functional-cards");
-const functionalCardsPanel = document.querySelector("#functional-cards-panel");
+const cardCatalogPanels = ["pet-cards", "functional-cards"].map((name) => {
+    const toggle = document.querySelector("#toggle-" + name);
+    return { toggle, panel: document.getElementById(toggle.getAttribute("aria-controls")) };
+});
 const exchangeRateStatus = document.querySelector("#exchange-rate-status");
 const equipmentPickerDialog = document.querySelector("#equipment-picker-dialog");
 const equipmentPickerGrid = equipmentPickerDialog.querySelector(".equipment-picker-grid");
@@ -155,11 +157,12 @@ simulatorToggle.addEventListener("click", () => {
     simulatorToggle.setAttribute("aria-expanded", String(showSimulator));
 });
 currencyToggle.addEventListener("click", toggleCurrencyView);
-functionalCardsToggle.addEventListener("click", () => {
-    const showCards = functionalCardsPanel.hidden;
-    if (showCards && !currencyPanel.hidden) toggleCurrencyView();
-    functionalCardsPanel.hidden = !showCards;
-    functionalCardsToggle.setAttribute("aria-expanded", String(showCards));
+cardCatalogPanels.forEach(({ toggle, panel }) => {
+    toggle.addEventListener("click", () => {
+        const openPanel = panel.hidden ? panel : null;
+        if (openPanel && !currencyPanel.hidden) toggleCurrencyView();
+        showCardCatalog(openPanel);
+    });
 });
 document.querySelectorAll("[data-currency-input]").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
 // 1989/06/04
@@ -189,7 +192,6 @@ const sponsorDialog = document.querySelector("#sponsor-dialog");
 const dataVersionDialog = document.querySelector("#data-version-dialog");
 document.querySelector("#open-data-version").addEventListener("click", () => dataVersionDialog.showModal());
 document.querySelector("#close-data-version").addEventListener("click", () => dataVersionDialog.close());
-document.querySelector("#stat-pets").textContent = previewPets.length;
 void loadPetCatalog();
 const supportAmountOptions = document.querySelector("#support-amount-options");
 const supportCustomButton = document.querySelector("#support-custom-button");
@@ -300,34 +302,11 @@ async function loadFunctionalCards() {
         const groups = await response.json();
         document.querySelector("#stat-functional-cards").textContent = groups.reduce((count, group) => count + group.cards.length, 0);
 
-        for (const group of groups) {
-            const section = document.createElement("section");
-            const heading = document.createElement("h3");
-            heading.textContent = group.heading;
-            const grid = document.createElement("ul");
-            grid.className = "functional-card-grid";
-
-            for (const card of group.cards) {
-                const entry = document.createElement("li");
-                const image = document.createElement("img");
-                image.src = new URL(card.art, ART_BASE_URL).href;
-                image.alt = "";
-                image.loading = "lazy";
-                image.width = 50;
-                image.height = 93;
-                const details = document.createElement("div");
-                const name = document.createElement("h4");
-                name.textContent = card.name;
-                const description = document.createElement("p");
-                description.textContent = card.description;
-                details.append(name, description);
-                entry.append(image, details);
-                grid.append(entry);
-            }
-
-            section.append(heading, grid);
-            groupsContainer.append(section);
-        }
+        renderCardGroups(groupsContainer, groups, (card) => {
+            const image = document.createElement("img");
+            image.src = new URL(card.art, ART_BASE_URL).href;
+            return image;
+        });
         status.hidden = true;
     } catch (error) {
         console.error("Unable to load functional cards:", error);
@@ -335,6 +314,45 @@ async function loadFunctionalCards() {
         status.textContent = "無法讀取功能卡資料";
     }
 }
+function renderCardGroups(container, groups, createImage) {
+    const sections = groups.map(({ heading, cards }) => {
+        const section = document.createElement("section");
+        const title = document.createElement("h3");
+        title.textContent = heading;
+        const grid = document.createElement("ul");
+        grid.className = "functional-card-grid";
+
+        for (const card of cards) {
+            const entry = document.createElement("li");
+            const image = createImage(card);
+            image.alt = "";
+            image.loading = "lazy";
+            image.width = 50;
+            image.height = 93;
+            const details = document.createElement("div");
+            const name = document.createElement("h4");
+            name.textContent = card.name;
+            const description = document.createElement("p");
+            description.textContent = card.description;
+            details.append(name, description);
+            entry.append(image, details);
+            grid.append(entry);
+        }
+
+        section.append(title, grid);
+        return section;
+    });
+    container.replaceChildren(...sections);
+}
+
+function showCardCatalog(openPanel) {
+    cardCatalogPanels.forEach(({ toggle, panel }) => {
+        const isOpen = panel === openPanel;
+        panel.hidden = !isOpen;
+        toggle.setAttribute("aria-expanded", String(isOpen));
+    });
+}
+
 function initializeSupportPayment() {
     const formatAmount = (cents) => "USD$" + (cents / 100).toFixed(2);
     const presetButtons = SUPPORT_CONFIG.presetCents.map((amount) => {
@@ -416,6 +434,7 @@ function initializeSupportPayment() {
 }
 
 async function loadPetCatalog() {
+    const status = document.querySelector("#pet-cards-status");
     try {
         const response = await fetch(PET_CATALOG_URL, { cache: "no-cache" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -427,7 +446,15 @@ async function loadPetCatalog() {
         }
         // Keep the archival variants in the data, but hide the duplicate run in the preview.
         previewPets = incoming.filter(({ id }) => id < 5100 || id > 5910);
-        document.querySelector("#stat-pets").textContent = previewPets.length;
+        const petGroups = [
+            { heading: "寵物能力", cards: previewPets },
+            { heading: "一般卡", cards: incoming.filter(({ id }) => id >= 5100 && id < 5200) },
+            { heading: "天使寵物", cards: incoming.filter(({ id }) => id >= 5200 && id < 5900) },
+            { heading: "活動寵物", cards: incoming.filter(({ id }) => id >= 5900 && id <= 5910) },
+        ].filter(({ cards }) => cards.length > 0);
+        renderCardGroups(document.querySelector("#pet-cards-groups"), petGroups, petArtwork);
+        document.querySelector("#stat-pets").textContent = incoming.length;
+        status.hidden = true;
         comparisonStates.forEach((state, index) => {
             if (!state.pet) return;
             state.pet = previewPets.find((pet) => pet.art === state.pet.art) ?? state.pet;
@@ -436,6 +463,8 @@ async function loadPetCatalog() {
         });
     } catch (error) {
         console.warn("無法讀取寵物圖鑑，保留目前的卡片資料。", error);
+        status.dataset.state = "error";
+        status.textContent = "無法讀取寵物卡資料";
     }
 }
 
@@ -2076,6 +2105,7 @@ function handleCompareToggle() {
 
 function toggleCurrencyView() {
     const showCurrency = currencyPanel.hidden;
+    if (showCurrency) showCardCatalog(null);
     currencyPanel.hidden = !showCurrency;
     catalogView.hidden = showCurrency;
     currencyToggle.setAttribute("aria-pressed", String(showCurrency));
@@ -2998,7 +3028,7 @@ function colorizeResourceText(root) {
     for (const textNode of textNodes) {
         const parent = textNode.parentElement;
         const text = textNode.nodeValue || "";
-        if (!parent || parent.closest(".resource-token, script, style, textarea, option") || parent.isContentEditable || !/(HP|MP|BP)/.test(text)) continue;
+        if (!parent || parent.closest(".resource-token, script, style, textarea, option, #pet-cards-groups p") || parent.isContentEditable || !/(HP|MP|BP)/.test(text)) continue;
         const matches = [...text.matchAll(/HP|MP|BP/g)];
         const fragment = document.createDocumentFragment();
         let cursor = 0;

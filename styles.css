@@ -293,7 +293,7 @@ html[data-theme="light"] .rank-guide-bar::after { filter: drop-shadow(0 0 1px #7
 .stat-block strong { color: var(--ink); font-family: "Barlow Condensed", sans-serif; font-size: 34px; font-weight: 600; line-height: 1; }
 .stat-block span { color: var(--muted); font-size: 11px; }
 .data-version-button { min-height: 44px; padding-inline: 8px; justify-content: center; align-items: flex-start; color: var(--ink); background: var(--surface); border: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
-.data-version-button:hover { border-color: var(--acid); }
+.data-version-button:hover, .data-version-button[aria-expanded="true"] { border-color: var(--acid); }
 .data-version-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .intro-index {
     position: absolute;
