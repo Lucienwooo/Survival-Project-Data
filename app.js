@@ -164,7 +164,8 @@ cardCatalogPanels.forEach(({ toggle, panel }) => {
         showCardCatalog(openPanel);
     });
 });
-document.querySelectorAll("[data-currency-input], [data-card-price]").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
+document.querySelectorAll("[data-currency-input], [data-card-price], #dingdang-price").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
+ document.querySelector("#dingdang-price-currency")?.addEventListener("change", updateCurrencyCalculator);
 // 1989/06/04
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 document.addEventListener("click", (event) => {
@@ -2131,8 +2132,13 @@ function renderCurrencyValues(cardElement, valuesByCurrency, baseCurrency) {
 }
 
 function calculateDingDangValue(quantity, targetCurrency) {
-    return quantity * DINGDANG_PRICE / DINGDANG_UNIT
-        * exchangeRates[targetCurrency] / exchangeRates.HKD;
+    const input = document.querySelector("#dingdang-price");
+    const rawPrice = input && input.value !== "" ? Number(input.value) : DINGDANG_PRICE;
+    const price = Number.isFinite(rawPrice) ? Math.max(0, rawPrice) : DINGDANG_PRICE;
+    const selected = document.querySelector("#dingdang-price-currency")?.value || "HKD";
+    const sourceCurrency = Object.hasOwn(CURRENCIES, selected) ? selected : "HKD";
+    return quantity * price / DINGDANG_UNIT
+        * exchangeRates[targetCurrency] / exchangeRates[sourceCurrency];
 }
 
 function calculateTotalValue(cardValues) {

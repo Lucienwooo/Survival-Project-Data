@@ -807,5 +807,11 @@
   "水卡牌價": "Water card price",
   "火卡牌價": "Fire card price",
   "土卡牌價": "Earth card price",
-  "風卡牌價": "Wind card price"
+  "風卡牌價": "Wind card price",
+  "貨幣": "Currency",
+  "／1,000 萬叮噹": " / 10 million DingDang",
+  "叮噹牌價": "DingDang price",
+  "叮噹牌價貨幣": "DingDang price currency",
+  "叮噹牌價可自訂，預設每 1,000 萬叮噹 HK$25，可選 HKD／TWD／CNY。": "DingDang price is editable. Default: HK$25 per 10 million DingDang; choose HKD, TWD or CNY.",
+  "叮噹估值 = 持有叮噹數 ÷ 10,000,000 × 自訂牌價，再換算至各幣別": "DingDang value = quantity ÷ 10,000,000 × custom price, converted to each currency"
 }

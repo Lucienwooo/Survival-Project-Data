@@ -542,6 +542,7 @@
                             <output data-currency-primary class="currency-value">HK$0.00</output>
                         </div>
                         <div class="currency-input-wrap"><input id="currency-dingdang" data-currency-input="dingdang" type="number" min="0" step="1" inputmode="numeric" value="0"><span>叮噹</span></div>
+                        <div class="currency-dingdang-price"><label for="dingdang-price">貨幣 <small>／1,000 萬叮噹</small></label><div class="currency-dingdang-price-fields"><input id="dingdang-price" type="number" min="0" step="any" inputmode="decimal" value="25" aria-label="叮噹牌價"><select id="dingdang-price-currency" aria-label="叮噹牌價貨幣"><option value="HKD" selected>HKD</option><option value="TWD">TWD</option><option value="CNY">CNY</option></select></div></div>
                         <div class="currency-secondary-values"><div data-currency-secondary><span>台幣</span><output>NT$0.00</output></div><div data-currency-secondary><span>人民幣</span><output>¥0.00</output></div></div>
                         <p class="currency-rate" data-currency-rate="dingdang"></p>
                     </article>
@@ -565,10 +566,10 @@
                     </div>
                 </div>
                 <p>卡片牌價以 HKD／10,000 張計，可自由調整，預設水 HK$35、火 HK$35、土 HK$20、風 HK$15。上方卡片比值為獨立記錄，不影響估值。</p>
-                <p>叮噹固定牌價：HK$25／10,000,000。</p>
+                <p>叮噹牌價可自訂，預設每 1,000 萬叮噹 HK$25，可選 HKD／TWD／CNY。</p>
                 <ul>
                     <li>卡片港幣估值 = 持有張數 ÷ 10,000 × 該卡 HKD／萬張牌價</li>
-                    <li>叮噹港幣估值 = 持有叮噹數 ÷ 10,000,000 × HK$25</li>
+                    <li>叮噹估值 = 持有叮噹數 ÷ 10,000,000 × 自訂牌價，再換算至各幣別</li>
                     <li>台幣／人民幣估值 = 港幣估值 ×（目標幣別兌台幣匯率 ÷ 港幣兌台幣匯率）</li>
                     <li>港幣估值 = 港幣基準估值</li>
                     <li>台幣／港幣／人民幣總價 = 水卡 + 火卡 + 土卡 + 風卡 + 叮噹估值</li>
