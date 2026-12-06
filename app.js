@@ -164,7 +164,7 @@ cardCatalogPanels.forEach(({ toggle, panel }) => {
         showCardCatalog(openPanel);
     });
 });
-document.querySelectorAll("[data-currency-input]").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
+document.querySelectorAll("[data-currency-input], [data-card-price]").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
 // 1989/06/04
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 document.addEventListener("click", (event) => {
@@ -2112,7 +2112,10 @@ function toggleCurrencyView() {
 }
 
 function calculateCardValue(quantity, card, targetCurrency) {
-    const valueInHkd = quantity * CARD_HKD_PRICE_PER_10K[card] / 10000;
+    const priceInput = document.querySelector('[data-card-price="' + card + '"]');
+    const rawPrice = priceInput && priceInput.value !== "" ? Number(priceInput.value) : CARD_HKD_PRICE_PER_10K[card];
+    const price = Number.isFinite(rawPrice) ? Math.max(0, rawPrice) : CARD_HKD_PRICE_PER_10K[card];
+    const valueInHkd = quantity * price / 10000;
     return valueInHkd * exchangeRates[targetCurrency] / exchangeRates.HKD;
 }
 

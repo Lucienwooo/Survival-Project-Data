@@ -792,5 +792,20 @@
   "活動裁判里歐": "Event Referee Leo",
   "活動版本，使用裁判里歐的外型。活動版的額外效果與觸發條件仍在核對。": "Event variant with the Referee Leo appearance. Extra effects and activation conditions are still being verified.",
   "活動雪人": "Event Snowman",
-  "活動版雪人。活動加成依條件判定，SPE 尚未確認已套用至正式服入帳。": "Event Snowman. Its event bonus is conditional. Application to rewards on the SPE live server is still unconfirmed."
+  "活動版雪人。活動加成依條件判定，SPE 尚未確認已套用至正式服入帳。": "Event Snowman. Its event bonus is conditional. Application to rewards on the SPE live server is still unconfirmed.",
+  "資料版本02 - 2026/12/06": "Data version 02 - 2026/12/06",
+  "補齊裝備部分缺漏的特殊技能": "Filled missing equipment special skills",
+  "優化角色與裝備預覽、攻擊碰撞範圍": "Improved character and equipment previews and attack hitboxes",
+  "新增 SP 卡片外框選擇": "Added selectable SP card frames",
+  "新增寵物卡圖鑑、能力說明及房間啟用計算": "Added pet card catalog, abilities and room activation calculations",
+  "新增動態階級徽章與經驗值表，支援點擊跳轉及拖曳": "Added animated rank badges and experience table with click-to-jump and dragging",
+  "新增功能卡圖鑑": "Added utility card catalog",
+  "修正火靴、土靴、風甲裝備數值": "Corrected Fire Boots, Earth Boots and Wind Armor stats",
+  "卡片牌價可自訂，套用屬性色彩並即時換算": "Customizable card prices with element colors and instant conversion",
+  "依各卡自訂港幣牌價與叮噹牌價估算，再按每日匯率換算台幣及人民幣。": "Estimated using editable card prices in HKD and the DingDang price, then converted to TWD and CNY using daily exchange rates.",
+  "卡片牌價以 HKD／10,000 張計，可自由調整，預設水 HK$35、火 HK$35、土 HK$20、風 HK$15。上方卡片比值為獨立記錄，不影響估值。": "Card prices are in HKD per 10,000 cards and can be edited. Defaults: Water 35, Fire 35, Earth 20, Wind 15. Card ratios are tracked separately and do not affect valuations.",
+  "水卡牌價": "Water card price",
+  "火卡牌價": "Fire card price",
+  "土卡牌價": "Earth card price",
+  "風卡牌價": "Wind card price"
 }
