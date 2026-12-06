@@ -30,7 +30,11 @@
             "mp_consumption": -27,
             "weapon_speed": 9
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1113": {
         "id": 1113,
@@ -61,7 +65,11 @@
             "mp_consumption": -18,
             "weapon_speed": 45
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1121": {
         "id": 1121,
@@ -168,7 +176,11 @@
             "mp_consumption": 18,
             "weapon_speed": -9
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1133": {
         "id": 1133,
@@ -308,7 +320,11 @@
             "bp_recovery": 27,
             "mp_recovery": 27
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1213": {
         "id": 1213,
@@ -372,7 +388,11 @@
             "bp_recovery": 36,
             "mp_recovery": 108
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1223": {
         "id": 1223,
@@ -385,7 +405,11 @@
             "attack_damage": -36,
             "vibration_rate": 63
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1224": {
         "id": 1224,
@@ -395,10 +419,14 @@
         "art_subtype": "boots",
         "stats": {
             "max_speed": 27,
-            "attack_speed": 90,
+            "acceleration": 90,
             "bp_consumption": -9
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1231": {
         "id": 1231,
@@ -429,7 +457,11 @@
             "bp_recovery": 45,
             "mp_recovery": 72
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1233": {
         "id": 1233,
@@ -441,7 +473,11 @@
             "attack_damage": -27,
             "vibration_rate": -90
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1234": {
         "id": 1234,
@@ -451,10 +487,14 @@
         "art_subtype": "boots",
         "stats": {
             "max_speed": 45,
-            "attack_speed": 54,
+            "acceleration": 54,
             "bp_consumption": -18
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1241": {
         "id": 1241,
@@ -498,9 +538,9 @@
         "element": "風",
         "art_subtype": "armor",
         "stats": {
-            "max_speed": 90,
-            "attack_damage": 9,
-            "mp_consumption": 18
+            "attack_delay": -54,
+            "attack_damage": -18,
+            "vibration_rate": -63
         },
         "special_stats": {},
         "special_skills": [],
@@ -554,7 +594,11 @@
             "attack_damage": 117,
             "attack_delay": 27
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1331": {
         "id": 1331,
@@ -567,7 +611,11 @@
             "attack_delay": 72,
             "mp_consumption": 54
         },
-        "_text_overrides": null
+        "_text_overrides": {
+            "special": []
+        },
+        "special_stats": {},
+        "special_skills": []
     },
     "1341": {
         "id": 1341,
