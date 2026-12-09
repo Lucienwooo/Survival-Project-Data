@@ -12,6 +12,7 @@ const notices = {
   "ja": "<aside id=\"ip-notice\" data-no-translate aria-label=\"知的財産権に関する声明\" style=\"max-width:1120px;margin:0.75rem auto 1.25rem;padding:0 1rem;font-size:0.875rem;line-height:1.65;text-align:center\"><strong>知的財産権に関する声明：</strong>当サイトは非公式のプレイヤーデータベースであり、ゲームの公式運営元とは関係ありません。当サイトに掲載されている『サバイバルプロジェクト（Survival Project）』のゲーム画像、キャラクターイラスト、商標およびその他の公式素材に関する知的財産権は、各権利者に帰属します。当サイトはこれらの素材に関する権利を主張しません。素材の使用についてご懸念のある権利者の方は、サイト管理者までご連絡ください。速やかに対応いたします。</aside>",
   "ko": "<aside id=\"ip-notice\" data-no-translate aria-label=\"지식재산권 고지\" style=\"max-width:1120px;margin:0.75rem auto 1.25rem;padding:0 1rem;font-size:0.875rem;line-height:1.65;text-align:center\"><strong>지식재산권 고지：</strong>본 사이트는 비공식 플레이어 데이터베이스이며 게임 공식 운영사와 제휴 관계가 없습니다. 본 사이트에 게시된 서바이벌 프로젝트(Survival Project)의 게임 이미지, 캐릭터 아트, 상표 및 기타 공식 자료에 대한 지식재산권은 각 권리자에게 귀속됩니다. 본 사이트는 해당 자료에 대한 어떠한 권리도 주장하지 않습니다. 자료 사용과 관련하여 우려 사항이 있는 권리자는 사이트 관리자에게 연락해 주시면 신속히 처리하겠습니다.</aside>"
 };
+const privacyTitles = { en: "Privacy Policy", ja: "プライバシーポリシー", ko: "개인정보 보호정책" };
 const escape = s => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 for (const [lang, [title, description]] of Object.entries(languages)) {
  const page = lang + ".html";
@@ -24,6 +25,7 @@ for (const [lang, [title, description]] of Object.entries(languages)) {
   .replace('value="'+lang+'" lang="'+lang+'"', 'value="'+lang+'" lang="'+lang+'" selected')
   .replace('<a class="brand" href="./"', '<a class="brand" href="./'+page+'"')
   .replace('<h1 id="page-title"><a href="./">', '<h1 id="page-title"><a href="./'+page+'">')
+  .replace(/<a id="(footer-privacy-link|comments-privacy-link)"[^>]*>[^<]*<\/a>/g, (_, id) => '<a id="'+id+'" data-no-translate href="./privacy-'+lang+'.html" lang="'+lang+'">'+escape(privacyTitles[lang])+'</a>')
   .replace(/<aside id="ip-notice"[^>]*>[\s\S]*?<\/aside>/, () => notices[lang]);
  if (!html.includes('data-site-language="'+lang+'"') || !html.includes(base+page)) throw new Error("Unexpected template");
  await writeFile(new URL("../"+page, import.meta.url), html);
