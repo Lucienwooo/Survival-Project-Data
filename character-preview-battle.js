@@ -316,14 +316,22 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         }
         const playerBarX = Math.min(context.canvas.width - 51, Math.max(3, Math.round(motion.x - 24)));
         const playerBarY = Math.round(motion.y + 27 * goblin.scale);
-        const drawResourceBar = (y, ratio, fill, track) => {
-            context.fillStyle = "#111613"; context.fillRect(playerBarX - 1, y - 1, 50, 6);
-            context.fillStyle = track; context.fillRect(playerBarX, y, 48, 4);
-            context.fillStyle = fill; context.fillRect(playerBarX, y, Math.ceil(48 * Math.max(0, Math.min(1, ratio))), 4);
+        const drawResourceBar = (y, ratio, fill, track, width) => {
+            const clamped = Math.max(0, Math.min(1, ratio));
+            context.fillStyle = "#101722";
+            context.fillRect(playerBarX - 1, y - 1, width + 2, 6);
+            context.fillStyle = track;
+            context.fillRect(playerBarX, y, width, 4);
+            const gradient = context.createLinearGradient(playerBarX, y, playerBarX, y + 4);
+            gradient.addColorStop(0, fill);
+            gradient.addColorStop(1, track);
+            context.fillStyle = gradient;
+            context.fillRect(playerBarX, y, Math.ceil(width * clamped), 4);
         };
-        drawResourceBar(playerBarY, playerHp / playerMaxHp, "#b8df75", "#425333");
-        drawResourceBar(playerBarY + 6, playerMp / playerMaxMp, "#58c7ee", "#183c54");
-        drawResourceBar(playerBarY + 12, playerBp / playerMaxBp, "#f0c857", "#594b20");
+        // Web match HUD colours and stepped widths: HP green, MP pink, BP blue.
+        drawResourceBar(playerBarY, playerHp / playerMaxHp, "#8de36e", "#315f3e", 48);
+        drawResourceBar(playerBarY + 6, playerMp / playerMaxMp, "#ff91c8", "#7b345e", 44);
+        drawResourceBar(playerBarY + 12, playerBp / playerMaxBp, "#68cfff", "#245f8b", 40);
 
         context.font = "bold 15px sans-serif";
         context.textAlign = "center";
