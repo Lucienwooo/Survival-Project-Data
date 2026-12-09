@@ -1686,19 +1686,17 @@ async function initializeEnhancementCharacterPreview() {
         context.translate(Math.round(x), Math.round(y));
         context.rotate(angle);
         context.strokeStyle = "#ffd84a";
-        context.fillStyle = "rgba(255, 216, 74, 0.22)";
+        context.fillStyle = "#ffd84a";
         context.lineWidth = Math.max(2, Math.round(activeScale));
         context.lineJoin = "round";
         context.beginPath();
-        context.moveTo(-size, 0);
+        context.moveTo(-size, -4 * activeScale);
+        context.lineTo(0, 0);
+        context.lineTo(-size, 4 * activeScale);
+        context.moveTo(0, -4 * activeScale);
         context.lineTo(size, 0);
-        context.lineTo(size - 4 * activeScale, -4 * activeScale);
-        context.moveTo(size, 0);
-        context.lineTo(size - 4 * activeScale, 4 * activeScale);
+        context.lineTo(0, 4 * activeScale);
         context.stroke();
-        context.beginPath();
-        context.arc(0, 0, Math.max(2, 2.5 * activeScale), 0, Math.PI * 2);
-        context.fill();
         context.restore();
     };
 
@@ -1783,7 +1781,15 @@ async function initializeEnhancementCharacterPreview() {
             || activeSprite.actions?.idle?.[direction]
             || spritesManifest.actions.idle[direction];
         const playingAttack = actionName === "attackMelee" || actionName === "attackRanged";
-        if (playingAttack) actionFrames = attackFrames;
+        if (playingAttack) {
+            // Resolve attack poses from the live heading every frame. The web
+            // client changes the attack bank when the player turns mid-swing.
+            const attackPoses = activeSprite.actions?.[actionName]?.[direction]
+                || spritesManifest.actions[actionName]?.[direction];
+            actionFrames = attackPoses?.length
+                ? actionName === "attackMelee" ? [attackPoses[0] - 16, attackPoses[0] - 8, ...attackPoses] : attackPoses
+                : attackFrames;
+        }
         if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
         if (actionName === "defeated") actionFrames = [184 + directionIndex(), 192 + directionIndex()];
         const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
