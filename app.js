@@ -1675,6 +1675,33 @@ async function initializeEnhancementCharacterPreview() {
         (Math.round(-motion.heading / facingStep) + directionOrder.length) % directionOrder.length
     );
 
+    const drawDirectionIndicator = () => {
+        if (!activeSprite || previewAction === "defeated") return;
+        const angle = motion.heading;
+        const distance = Math.max(28, 34 * activeScale);
+        const x = motion.x + Math.cos(angle) * distance;
+        const y = motion.y + Math.sin(angle) * PREVIEW_DEPTH * distance - 22 * activeScale;
+        const size = Math.max(7, 9 * activeScale);
+        context.save();
+        context.translate(Math.round(x), Math.round(y));
+        context.rotate(angle);
+        context.strokeStyle = "#ffd84a";
+        context.fillStyle = "rgba(255, 216, 74, 0.22)";
+        context.lineWidth = Math.max(2, Math.round(activeScale));
+        context.lineJoin = "round";
+        context.beginPath();
+        context.moveTo(-size, 0);
+        context.lineTo(size, 0);
+        context.lineTo(size - 4 * activeScale, -4 * activeScale);
+        context.moveTo(size, 0);
+        context.lineTo(size - 4 * activeScale, 4 * activeScale);
+        context.stroke();
+        context.beginPath();
+        context.arc(0, 0, Math.max(2, 2.5 * activeScale), 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+    };
+
     const renderFrame = (timestamp) => {
         animationFrameId = null;
         if (panel.hidden || !activeSprite || !activeSheet || !battle) return;
@@ -1794,6 +1821,7 @@ async function initializeEnhancementCharacterPreview() {
         if (playingAttack) battle.drawAttackEffect(motion, activeScale, spriteNumber, frameIndex);
         if (!goblinBehind) battle.drawGoblin(timestamp);
         battle.drawEffects(timestamp, motion, ((spriteNumber - 1) % characters.length) + 1);
+        drawDirectionIndicator();
         updateStatus(actionName, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };

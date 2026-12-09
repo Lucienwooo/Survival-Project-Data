@@ -305,7 +305,9 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         if (guardFrame) drawFrame(guardFrame, motion.x, motion.y - 2, goblin.scale);
 
         const barX = Math.round(goblin.x - 24);
-        const barY = Math.round(goblin.y + 25 * goblin.scale);
+        // The web match anchors the enemy HP bar to the same foot baseline as
+        // the player HUD, rather than to the sprite's head or body bounds.
+        const barY = Math.round(goblin.y + 27 * goblin.scale);
         if (goblin.hp) {
             context.fillStyle = "#111613";
             context.fillRect(barX - 1, barY - 1, 50, 6);
