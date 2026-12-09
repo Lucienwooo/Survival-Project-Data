@@ -53,10 +53,6 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     let defeatedAt = -Infinity;
     let playerHp = 0;
     let playerMaxHp = 0;
-    let playerMp = 0;
-    let playerMaxMp = 1;
-    let playerBp = 0;
-    let playerMaxBp = 1;
     let damageLabels = [];
     let strikeStartedAt = -Infinity;
     let strikeApplied = false;
@@ -82,16 +78,12 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         context.drawImage(floor, (width - floorWidth) / 2, (height - floorHeight) / 2, floorWidth, floorHeight);
     }
 
-    function reset(y, scale, maxHp, resources = {}) {
+    function reset(y, scale, maxHp) {
         goblin.y = y;
         goblin.scale = scale;
         goblin.facing = 4;
         goblin.hp = GOBLIN_MAX_HP;
         playerHp = playerMaxHp = maxHp;
-        playerMaxMp = Math.max(1, Number(resources.mp) || 1);
-        playerMaxBp = Math.max(1, Number(resources.bp) || 1);
-        playerMp = playerMaxMp;
-        playerBp = playerMaxBp;
         defeatedAt = -Infinity;
         damageLabels = [];
         strikeStartedAt = goblinHurtAt = guardAt = -Infinity;
@@ -100,18 +92,6 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         projectiles = [];
         impacts = [];
         footsteps = [];
-    }
-
-    function spendResource(type, amount) {
-        const cost = Math.max(0, Number(amount) || 0);
-        if (type === "mp") {
-            if (playerMp < cost) return false;
-            playerMp -= cost;
-        } else if (type === "bp") {
-            if (playerBp < cost) return false;
-            playerBp -= cost;
-        }
-        return true;
     }
 
     function hitGoblin(timestamp, damage) {
@@ -223,8 +203,6 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     function step(timestamp, delta, motion, guarding, turn = 0) {
-        playerMp = Math.min(playerMaxMp, playerMp + delta * playerMaxMp * 0.035);
-        playerBp = Math.min(playerMaxBp, playerBp + delta * playerMaxBp * 0.05);
         if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) {
             goblin.hp = GOBLIN_MAX_HP;
             goblinHurtAt = -Infinity;
@@ -310,28 +288,23 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         if (guardFrame) drawFrame(guardFrame, motion.x, motion.y - 2, goblin.scale);
 
         const barX = Math.round(goblin.x - 24);
-        const barY = Math.round(goblin.y + 25 * goblin.scale);
+        const barY = Math.round(goblin.y - 48 * goblin.scale);
         if (goblin.hp) {
             context.fillStyle = "#111613";
             context.fillRect(barX - 1, barY - 1, 50, 6);
             context.fillStyle = "#803530";
             context.fillRect(barX, barY, 48, 4);
-            context.fillStyle = goblin.hp / GOBLIN_MAX_HP <= 0.3 ? "#f2a23a" : "#75c46b";
+            context.fillStyle = "#eb6860";
             context.fillRect(barX, barY, Math.ceil(48 * goblin.hp / GOBLIN_MAX_HP), 4);
         }
         const playerBarX = Math.min(context.canvas.width - 51, Math.max(3, Math.round(motion.x - 24)));
-        const playerBarY = Math.round(motion.y + 27 * goblin.scale);
-        const drawResourceBar = (y, ratio, fill, track) => {
-            context.fillStyle = "#111613";
-            context.fillRect(playerBarX - 1, y - 1, 50, 6);
-            context.fillStyle = track;
-            context.fillRect(playerBarX, y, 48, 4);
-            context.fillStyle = fill;
-            context.fillRect(playerBarX, y, Math.ceil(48 * Math.max(0, Math.min(1, ratio))), 4);
-        };
-        drawResourceBar(playerBarY, playerHp / playerMaxHp, "#b8df75", "#425333");
-        drawResourceBar(playerBarY + 6, playerMp / playerMaxMp, "#58c7ee", "#183c54");
-        drawResourceBar(playerBarY + 12, playerBp / playerMaxBp, "#f0c857", "#594b20");
+        const playerBarY = Math.max(19, Math.round(motion.y - 48 * goblin.scale));
+        context.fillStyle = "#111613";
+        context.fillRect(playerBarX - 1, playerBarY - 1, 50, 6);
+        context.fillStyle = "#425333";
+        context.fillRect(playerBarX, playerBarY, 48, 4);
+        context.fillStyle = "#b8df75";
+        context.fillRect(playerBarX, playerBarY, Math.ceil(48 * playerHp / playerMaxHp), 4);
 
         context.font = "bold 15px sans-serif";
         context.textAlign = "center";
@@ -350,13 +323,9 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     return {
-        reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
+        reset, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
         get y() { return goblin.y; },
         get playerHp() { return playerHp; },
         get playerMaxHp() { return playerMaxHp; },
-        get playerMp() { return playerMp; },
-        get playerMaxMp() { return playerMaxMp; },
-        get playerBp() { return playerBp; },
-        get playerMaxBp() { return playerMaxBp; },
     };
 }

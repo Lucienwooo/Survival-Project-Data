@@ -25,7 +25,6 @@
 - 2026-11-25 [Survival-Project-Data] 人物預覽收斂為單一網頁 KB2、保留角色選擇，衝刺改用捕捉圖集第7至9組 | app.js (initializeEnhancementCharacterPreview)、index.html、styles.css、data/character-preview-sprites.json
 - 2026-11-25 [Survival-Project-Data] 修正 KB2 單鍵衝刺、連續轉向、放鍵滑行及防禦轉後退 | app.js (initializeEnhancementCharacterPreview), index.html
 - 2026-11-26 [Survival-Project-Data] 森林哥布林預設 120／155 HP，補齊 1–9 級英文裝備卡並驗證 648 張圖檔 | app.js (createComparisonState)、index.html、images (69 張 Level 大卡)
-- 2026-11-30 [Survival-Project-Data] 更新本機裝備卡圖鑑頁面品牌名稱 | index.html (metadata、品牌、頁尾)
 - 2026-11-30 [Survival-Project-Data] 依裝備類型與等級重建特殊技能選單、發動率區間與最高檔上色 | app.js (appendSkillOptions、appendResourceOption)、equipment-skills.js、styles.css、Pages
 - 2026-11-30 [Survival-Project-Data] 修正技能選單疊層並恢復金卡九格閃光 | styles.css (catalog-card、gold-card-twinkle)、app.js (技能選單)
 - 2026-11-30 [Survival-Project-Data] 依練習操作修正衝刺繞行、近遠攻出手與命中回饋 | character-preview-controls.js (advancePreviewMotion)、app.js (initializeEnhancementCharacterPreview)
@@ -40,20 +39,10 @@
 - 2026-12-01 [Survival-Project-Data] 套用麻吉森林原比例地表並輸出四屬性精靈動態影格 | styles.css、images/preview-battle/
 - 2026-12-01 [Survival-Project-Data] 四語圖鑑使用新的 SPE 瀏覽器分頁圖示 | favicon.ico、index.html、en.html、ja.html、ko.html
 - 2026-12-01 [Survival-Project-Data] 四屬精靈每 15 秒各出現 3 隻，依八方向旋轉播放與關閉偏好 | field-spirit-decoration.js、styles.css、四語 HTML、Pages
-- 2026-12-01 [Survival-Project-Data] 修正精靈黑邊、速度及顯示層級，加入消失影格與週期計時 | field-spirit-decoration.js、styles.css
-- 2026-12-01 [Survival-Project-Data] 加入巨型精靈波次、倍率抽選與視窗邊界處理 | field-spirit-decoration.js (makeWave、spiritMargins)
-- 2026-12-01 [Survival-Project-Data] 同波精靈間隔半秒出場並各自播放退場 | field-spirit-decoration.js (startWave)
-- 2026-12-01 [Survival-Project-Data] 開啟圖鑑時立即播放第一波精靈 | field-spirit-decoration.js (syncSetting)
-- 2026-12-01 [Survival-Project-Data] 巨型精靈改為每 15 波觸發並避免同屬連續三次 | field-spirit-decoration.js (makeWave、startWave)
-- 2026-12-01 [Survival-Project-Data] GitHub Pages 部署前等待建置產物出現在該次執行的 API 清單 | .github/workflows/pages.yml
-- 2026-12-01 [Survival-Project-Data] 巨型精靈首波第 3、後續按 15 的倍數 | field-spirit-decoration.js (makeWave)
-- 2026-12-01 [Survival-Project-Data] 緊湊四項圖鑑統計、四語資料版本視窗及 Pages 發行更新 | index.html、app.js、styles.css、localization.js、pages.yml
-- 2026-12-01 [Survival-Project-Data] 依本機技能表逐類覆核 1S/2S，補回三連射、反彈傷害與被動檔位 | equipment-skills.js、app.js、localization.js、四語資料
-- 2026-12-01 [Survival-Project-Data] 修正角色 22 遠攻黑邊、統一人物預覽與裝備角色及命中計算 | app.js (selectCharacter、calculateGoblinHitDamage)、character-preview-battle.js (GLOW_PROJECTILES)
-- 2026-12-01 [Survival-Project-Data] 寵物欄寬度約減半並保留說明換行 | styles.css (.compare-panel、.compare-pet)、四語 HTML
-- 2026-12-01 [Survival-Project-Data] 讓人物預覽按鈕恢復可見與既有點擊功能 | index.html、en.html、ja.html、ko.html、styles.css (simulator-toggle)
-- 2026-12-02 [Survival-Project-Data] 對齊人物預覽動畫影格與近戰判定，補回五名角色漏用的攻擊框 | app.js (renderFrame)、character-preview-battle.js (melee)、forest-battle.json
-- 2026-12-03 [Survival-Project-Data] 裝備圖鑑新增可選 SP 靜態框及大／小卡閃爍 | app.js (showEquipmentFrame)、styles.css (sp-card-glint)、images/card_effects
-- 2026-12-04 [Survival-Project-Data] 增加功能卡入口、18 張銀卡組合與技能合成資料，四語入口及手機版通過背景瀏覽器驗證 | data/functional-cards.json、app.js (loadFunctionalCards)、styles.css、pages.yml
-- 2026-12-04 [Survival-Project-Data] 修正擊退幅度與火鞋加速度、移除石像皮膚與超銀每日 SP 說明，四語 PayPal 贊助切換 USD | app.js、equipment-skills.js、data/cards.json、index.html、localization.js
-- 2026-12-04 [Survival-Project-Data] 公開發布美元贊助與裝備圖鑑修正並核對 Pages | 3e8a5fe、app.js、equipment-skills.js、data/functional-cards.json
+- 2026-12-03 [Survival-Project-Data] 裝備圖鑑新增可選 SP 靜態框及大／小卡閃爍 | app.js (showEquipmentFrame)、styles.css (sp-card-glint)、images/card_effects、localization.js (loadPack)
+- 2026-12-03 [Survival-Project-Data] 隱藏重複寵物並同步顯示 15 張，修正選單卡圖與名稱排版，套用 GMApp 發動率與企鵝加成 | app.js (calculateRoomActivation、renderEquipmentPicker)、styles.css、四語 HTML
+- 2026-12-03 [Survival-Project-Data] 新增 0–32 階級圖示列、原版 100 ms 特效影格與繁中累積經驗展開表 | 四語 HTML、styles.css、images/rank-guide/
+- 2026-12-03 [Survival-Project-Data] 階級圖示改為緊湊單列與逐階定位高亮，驗證桌面及手機操作 | 四語 HTML、rank-guide.js、styles.css
+- 2026-12-03 [Survival-Project-Data] 階級列加入原版三組箭頭與淡白外框，移除左側總開關，直接點階級展開並定位 | 四語 HTML、rank-guide.js、styles.css、images/rank-guide/
+- 2026-12-03 [Survival-Project-Data] 隱藏階級列橫向捲軸並支援滑鼠拖曳與原生觸控滑動，拖曳不觸發圖示 | rank-guide.js、styles.css、四語 HTML
+- 2026-12-06 [Survival-Project-Data] 移除重複功能卡統計，新增寵物卡展示與四語能力說明 | 四語 HTML、app.js (loadPetCatalog、renderCardGroups)、data/languages/
