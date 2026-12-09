@@ -1630,7 +1630,8 @@ async function initializeEnhancementCharacterPreview() {
         motion.heading = 0;
         motion.x = canvas.width / 2;
         motion.y = canvas.height / 2;
-        battle?.reset(motion.y, activeScale, previewCharacter().hp);
+        const character = previewCharacter();
+        battle?.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
     };
 
     const loadImage = (source, version = assetVersion) => new Promise((resolve, reject) => {
@@ -1719,7 +1720,7 @@ async function initializeEnhancementCharacterPreview() {
         const running = forward && Boolean(input.run);
         const moving = forward || reverse;
         const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
-        const turn = attacking || previewAction === "defeated" ? 0 : input.x;
+        const turn = previewAction === "defeated" ? 0 : input.x;
         advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running }, {
             speed: character.maxSpeed,
             speedMultiplier: moving ? multiplier("max_speed") : 1,
@@ -1821,7 +1822,8 @@ async function initializeEnhancementCharacterPreview() {
                 })
             ]).then(([sheet, floor, attackSheet, atlas]) => {
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
-                battle.reset(motion.y, activeScale, previewCharacter().hp);
+                const character = previewCharacter();
+                battle.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
                 syncAnimation();
             }).catch((error) => {
                 status.textContent = "森林戰鬥素材載入失敗";
@@ -1897,6 +1899,8 @@ async function initializeEnhancementCharacterPreview() {
         const poses = activeSprite.actions?.[action]?.[direction];
         if (guarding && timestamp < guardReadyAt) return false;
         if (!guarding && (!poses || timestamp < attackReadyAt)) return false;
+        const resourceType = guarding || action === "attackMelee" ? "bp" : "mp";
+        if (!battle?.spendResource(resourceType, guarding ? 4 : 8)) return false;
         previewAction = action;
         previewActionStartedAt = timestamp;
         if (guarding) {
