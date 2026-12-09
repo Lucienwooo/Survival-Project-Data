@@ -2,11 +2,10 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=4";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=10";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=7";
 
-const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
-const PET_CATALOG_URL = new URL("./data/pet-effects.json", import.meta.url);
+const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
 const ART_BASE_URL = new URL("./images/global_card_images/", import.meta.url);
 const CHARACTER_ART_URL = new URL("./images/characters/", import.meta.url);
@@ -55,10 +54,10 @@ const effectLabels = {
     acceleration: ["增加加速度", "減少加速度"]
 };
 const effectLabelAliases = {
-    "增加攻擊延遲": { key: "attack_delay", increase: true },
-    "減少攻擊延遲": { key: "attack_delay", increase: false },
     "攻擊延遲減少": { key: "attack_delay", increase: false },
     "攻擊延遲增加": { key: "attack_delay", increase: true },
+    "增加攻擊延遲": { key: "attack_delay", increase: true },
+    "減少攻擊延遲": { key: "attack_delay", increase: false },
     "加速度增加": { key: "acceleration", increase: true },
     "BP消耗減少": { key: "bp_consumption", increase: false }
 };
@@ -80,21 +79,17 @@ const characters = [
     { name: "Lucy", element: "水", hp: 456, mp: 496, bp: 432, melee: [26, 28], ranged: [23, 25], meleeSpeed: 1.47, rangedSpeed: 1.57, turnSpeed: 3, maxSpeed: 2, acceleration: 4 },
     { name: "Will", element: "風", hp: 396, mp: 601, bp: 561, melee: [32, 35], ranged: [12, 15], meleeSpeed: 1.31, rangedSpeed: 2.43, turnSpeed: 2, maxSpeed: 3, acceleration: 3 }
 ].map((character, index) => ({ ...character, id: index + 1 }));
-let previewPets = [
+const previewPets = [
     ["slime_green", "綠史萊姆", "回復 HP 100，等待 26 秒、持續 4 秒，並回收場地精靈。"],
     ["slime_purple", "紫史萊姆", "回復 MP 88 與 HP 52，等待 25 秒、持續 4 秒，並回收場地精靈。"],
     ["slime_blue", "藍史萊姆", "回復 BP 108、HP 72 與 MP 30，等待 23 秒、持續 3 秒，並回收場地精靈。"],
-    ["santa_pet", "聖誕老人", "跟隨主人，出現場地精靈卡時會自動回收。"],
+    ["santa_pet", "聖誕老人", "讓角色隱形 2 秒，等待 14.5 秒，並回收場地精靈。"],
     ["skull_mage", "骷髏法師"], ["goblin_shaman", "哥布林法師"], ["magma_golem", "地獄火魔"],
     ["stone_golem", "石魔"], ["dog", "米格魯"], ["fire_dragon", "火龍"], ["pig", "花豬"],
-    ["penguin", "魔法企鵝", "魔法卡的特殊技能發動率增加 10 個百分點。"],
-    ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"]
-].map(([art, name, description]) => ({ art, name, description }));
-const ROOM_ACTIVATION = {
-    magic: { base: 50, max: 100 },
-    weapon: { base: 70, max: 110 },
-    armor: { base: 70, max: 110 }
-};
+    ["penguin", "魔法企鵝"], ["snowman", "雪人"], ["leo", "里歐"], ["leo2", "裁判里歐"],
+    ["angel_slime_green", "天使綠史萊姆"], ["angel_slime_purple", "天使紫史萊姆"],
+    ["angel_slime_blue", "天使藍史萊姆"]
+].map(([id, name, description]) => ({ id, name, description }));
 const comparisonStates = [createComparisonState()];
 let syncPrimaryPreviewCharacter;
 const searchInput = document.querySelector("#search-input");
@@ -118,10 +113,8 @@ const simulatorPanel = document.querySelector("#enhancement-simulator-panel");
 const currencyToggle = document.querySelector("#toggle-currency");
 const currencyPanel = document.querySelector("#currency-panel");
 const catalogView = document.querySelector("#catalog-view");
-const cardCatalogPanels = ["pet-cards", "functional-cards"].map((name) => {
-    const toggle = document.querySelector("#toggle-" + name);
-    return { toggle, panel: document.getElementById(toggle.getAttribute("aria-controls")) };
-});
+const functionalCardsToggle = document.querySelector("#toggle-functional-cards");
+const functionalCardsPanel = document.querySelector("#functional-cards-panel");
 const exchangeRateStatus = document.querySelector("#exchange-rate-status");
 const equipmentPickerDialog = document.querySelector("#equipment-picker-dialog");
 const equipmentPickerGrid = equipmentPickerDialog.querySelector(".equipment-picker-grid");
@@ -157,12 +150,11 @@ simulatorToggle.addEventListener("click", () => {
     simulatorToggle.setAttribute("aria-expanded", String(showSimulator));
 });
 currencyToggle.addEventListener("click", toggleCurrencyView);
-cardCatalogPanels.forEach(({ toggle, panel }) => {
-    toggle.addEventListener("click", () => {
-        const openPanel = panel.hidden ? panel : null;
-        if (openPanel && !currencyPanel.hidden) toggleCurrencyView();
-        showCardCatalog(openPanel);
-    });
+functionalCardsToggle.addEventListener("click", () => {
+    const showCards = functionalCardsPanel.hidden;
+    if (showCards && !currencyPanel.hidden) toggleCurrencyView();
+    functionalCardsPanel.hidden = !showCards;
+    functionalCardsToggle.setAttribute("aria-expanded", String(showCards));
 });
 document.querySelectorAll("[data-currency-input], [data-card-price], #dingdang-price").forEach((input) => input.addEventListener("input", updateCurrencyCalculator));
  document.querySelector("#dingdang-price-currency")?.addEventListener("change", updateCurrencyCalculator);
@@ -193,7 +185,7 @@ const sponsorDialog = document.querySelector("#sponsor-dialog");
 const dataVersionDialog = document.querySelector("#data-version-dialog");
 document.querySelector("#open-data-version").addEventListener("click", () => dataVersionDialog.showModal());
 document.querySelector("#close-data-version").addEventListener("click", () => dataVersionDialog.close());
-void loadPetCatalog();
+document.querySelector("#stat-pets").textContent = previewPets.length;
 const supportAmountOptions = document.querySelector("#support-amount-options");
 const supportCustomButton = document.querySelector("#support-custom-button");
 const supportCustomField = document.querySelector("#support-custom-field");
@@ -303,55 +295,40 @@ async function loadFunctionalCards() {
         const groups = await response.json();
         document.querySelector("#stat-functional-cards").textContent = groups.reduce((count, group) => count + group.cards.length, 0);
 
-        renderCardGroups(groupsContainer, groups, (card) => {
-            const image = document.createElement("img");
-            image.src = new URL(card.art, ART_BASE_URL).href;
-            return image;
-        });
+        for (const group of groups) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+            heading.textContent = group.heading;
+            const grid = document.createElement("ul");
+            grid.className = "functional-card-grid";
+
+            for (const card of group.cards) {
+                const entry = document.createElement("li");
+                const image = document.createElement("img");
+                image.src = new URL(card.art, ART_BASE_URL).href;
+                image.alt = "";
+                image.loading = "lazy";
+                image.width = 50;
+                image.height = 93;
+                const details = document.createElement("div");
+                const name = document.createElement("h4");
+                name.textContent = card.name;
+                const description = document.createElement("p");
+                description.textContent = card.description;
+                details.append(name, description);
+                entry.append(image, details);
+                grid.append(entry);
+            }
+
+            section.append(heading, grid);
+            groupsContainer.append(section);
+        }
         status.hidden = true;
     } catch (error) {
         console.error("Unable to load functional cards:", error);
         status.dataset.state = "error";
         status.textContent = "無法讀取功能卡資料";
     }
-}
-function renderCardGroups(container, groups, createImage) {
-    const sections = groups.map(({ heading, cards }) => {
-        const section = document.createElement("section");
-        const title = document.createElement("h3");
-        title.textContent = heading;
-        const grid = document.createElement("ul");
-        grid.className = "functional-card-grid";
-
-        for (const card of cards) {
-            const entry = document.createElement("li");
-            const image = createImage(card);
-            image.alt = "";
-            image.loading = "lazy";
-            image.width = 50;
-            image.height = 93;
-            const details = document.createElement("div");
-            const name = document.createElement("h4");
-            name.textContent = card.name;
-            const description = document.createElement("p");
-            description.textContent = card.description;
-            details.append(name, description);
-            entry.append(image, details);
-            grid.append(entry);
-        }
-
-        section.append(title, grid);
-        return section;
-    });
-    container.replaceChildren(...sections);
-}
-
-function showCardCatalog(openPanel) {
-    cardCatalogPanels.forEach(({ toggle, panel }) => {
-        const isOpen = panel === openPanel;
-        panel.hidden = !isOpen;
-        toggle.setAttribute("aria-expanded", String(isOpen));
-    });
 }
 
 function initializeSupportPayment() {
@@ -432,41 +409,6 @@ function initializeSupportPayment() {
             updateSupportPaymentState(true);
         }
     });
-}
-
-async function loadPetCatalog() {
-    const status = document.querySelector("#pet-cards-status");
-    try {
-        const response = await fetch(PET_CATALOG_URL, { cache: "no-cache" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const incoming = await response.json();
-        if (!Array.isArray(incoming) || incoming.length === 0 || incoming.some((pet) =>
-            !pet || !Number.isInteger(pet.id) || !/^[a-z0-9_]+$/.test(pet.art)
-            || typeof pet.name !== "string" || typeof pet.description !== "string")) {
-            throw new Error("Invalid pet catalog");
-        }
-        // Keep the archival variants in the data, but hide the duplicate run in the preview.
-        previewPets = incoming.filter(({ id }) => id < 5100 || id > 5910);
-        const petGroups = [
-            { heading: "寵物能力", cards: previewPets },
-            { heading: "一般卡", cards: incoming.filter(({ id }) => id >= 5100 && id < 5200) },
-            { heading: "天使寵物", cards: incoming.filter(({ id }) => id >= 5200 && id < 5900) },
-            { heading: "活動寵物", cards: incoming.filter(({ id }) => id >= 5900 && id <= 5910) },
-        ].filter(({ cards }) => cards.length > 0);
-        renderCardGroups(document.querySelector("#pet-cards-groups"), petGroups, petArtwork);
-        document.querySelector("#stat-pets").textContent = incoming.length;
-        status.hidden = true;
-        comparisonStates.forEach((state, index) => {
-            if (!state.pet) return;
-            state.pet = previewPets.find((pet) => pet.art === state.pet.art) ?? state.pet;
-            const panel = document.querySelector(`.compare-panel[data-comparison-index="${index}"]`);
-            if (panel) renderPetSlot(panel, state, index);
-        });
-    } catch (error) {
-        console.warn("無法讀取寵物圖鑑，保留目前的卡片資料。", error);
-        status.dataset.state = "error";
-        status.textContent = "無法讀取寵物卡資料";
-    }
 }
 
 async function loadCatalog() {
@@ -1630,7 +1572,8 @@ async function initializeEnhancementCharacterPreview() {
         motion.heading = 0;
         motion.x = canvas.width / 2;
         motion.y = canvas.height / 2;
-        battle?.reset(motion.y, activeScale, previewCharacter().hp);
+        const character = previewCharacter();
+        battle?.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
     };
 
     const loadImage = (source, version = assetVersion) => new Promise((resolve, reject) => {
@@ -1673,6 +1616,33 @@ async function initializeEnhancementCharacterPreview() {
     const directionIndex = () => (
         (Math.round(-motion.heading / facingStep) + directionOrder.length) % directionOrder.length
     );
+
+    const drawDirectionIndicator = () => {
+        if (!activeSprite || previewAction === "defeated") return;
+        const angle = motion.heading;
+        const distance = Math.max(28, 34 * activeScale);
+        const x = motion.x + Math.cos(angle) * distance;
+        const y = motion.y + Math.sin(angle) * PREVIEW_DEPTH * distance - 22 * activeScale;
+        const size = Math.max(7, 9 * activeScale);
+        context.save();
+        context.translate(Math.round(x), Math.round(y));
+        context.rotate(angle);
+        context.strokeStyle = "#ffd84a";
+        context.fillStyle = "rgba(255, 216, 74, 0.22)";
+        context.lineWidth = Math.max(2, Math.round(activeScale));
+        context.lineJoin = "round";
+        context.beginPath();
+        context.moveTo(-size, 0);
+        context.lineTo(size, 0);
+        context.lineTo(size - 4 * activeScale, -4 * activeScale);
+        context.moveTo(size, 0);
+        context.lineTo(size - 4 * activeScale, 4 * activeScale);
+        context.stroke();
+        context.beginPath();
+        context.arc(0, 0, Math.max(2, 2.5 * activeScale), 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+    };
 
     const renderFrame = (timestamp) => {
         animationFrameId = null;
@@ -1719,7 +1689,9 @@ async function initializeEnhancementCharacterPreview() {
         const running = forward && Boolean(input.run);
         const moving = forward || reverse;
         const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
-        const turn = attacking || previewAction === "defeated" ? 0 : input.x;
+        // The original match keeps facing input active during an attack. Movement
+        // remains locked by `movementLocked`, but turning must not be locked.
+        const turn = previewAction === "defeated" ? 0 : input.x;
         advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running }, {
             speed: character.maxSpeed,
             speedMultiplier: moving ? multiplier("max_speed") : 1,
@@ -1793,6 +1765,7 @@ async function initializeEnhancementCharacterPreview() {
         if (playingAttack) battle.drawAttackEffect(motion, activeScale, spriteNumber, frameIndex);
         if (!goblinBehind) battle.drawGoblin(timestamp);
         battle.drawEffects(timestamp, motion, ((spriteNumber - 1) % characters.length) + 1);
+        drawDirectionIndicator();
         updateStatus(actionName, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -1821,7 +1794,8 @@ async function initializeEnhancementCharacterPreview() {
                 })
             ]).then(([sheet, floor, attackSheet, atlas]) => {
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
-                battle.reset(motion.y, activeScale, previewCharacter().hp);
+                const character = previewCharacter();
+                battle.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
                 syncAnimation();
             }).catch((error) => {
                 status.textContent = "森林戰鬥素材載入失敗";
@@ -1897,6 +1871,8 @@ async function initializeEnhancementCharacterPreview() {
         const poses = activeSprite.actions?.[action]?.[direction];
         if (guarding && timestamp < guardReadyAt) return false;
         if (!guarding && (!poses || timestamp < attackReadyAt)) return false;
+        const resourceType = guarding || action === "attackMelee" ? "bp" : "mp";
+        if (!battle?.spendResource(resourceType, guarding ? 4 : 8)) return false;
         previewAction = action;
         previewActionStartedAt = timestamp;
         if (guarding) {
@@ -2106,7 +2082,6 @@ function handleCompareToggle() {
 
 function toggleCurrencyView() {
     const showCurrency = currencyPanel.hidden;
-    if (showCurrency) showCardCatalog(null);
     currencyPanel.hidden = !showCurrency;
     catalogView.hidden = showCurrency;
     currencyToggle.setAttribute("aria-pressed", String(showCurrency));
@@ -2349,7 +2324,7 @@ function renderCompareSet(comparisonIndex) {
 
 function petArtwork(pet) {
     const image = document.createElement("img");
-    image.src = new URL(`images_global_card_card_image_pet_l_${pet.art}.png`, ART_BASE_URL).href;
+    image.src = new URL(`images_global_card_card_image_pet_l_${pet.id}.png`, ART_BASE_URL).href;
     image.alt = pet.name;
     image.loading = "lazy";
     image.decoding = "async";
@@ -2386,7 +2361,6 @@ function renderPetSlot(panel, state, comparisonIndex) {
     remove.addEventListener("click", () => {
         state.pet = null;
         renderPetSlot(panel, state, comparisonIndex);
-        renderCompareActivation(comparisonIndex);
         content.querySelector("button")?.focus();
     });
     heading.append(name, remove);
@@ -2431,27 +2405,22 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
     if (!panel || !state || state.locked) return;
 
     equipmentPickerAnchor = anchor;
-    equipmentPickerGrid.classList.toggle("is-pet-picker", slot === "pet");
     if (slot === "pet") {
         equipmentPickerTitle.textContent = "選擇寵物卡";
         equipmentPickerGrid.replaceChildren(...previewPets.map((pet) => {
             const option = document.createElement("button");
             option.type = "button";
-            option.className = "equipment-picker-option equipment-pet-option";
+            option.className = "equipment-picker-option";
             option.setAttribute("aria-label", pet.name);
             option.title = pet.name;
             const art = document.createElement("div");
             art.className = "card-art equipment-picker-card-art";
             art.append(petArtwork(pet));
-            const label = document.createElement("span");
-            label.className = "equipment-pet-label";
-            label.textContent = pet.name;
-            option.append(art, label);
+            option.append(art);
             option.addEventListener("click", () => {
                 closeEquipmentPicker();
                 state.pet = pet;
                 renderPetSlot(panel, state, comparisonIndex);
-                renderCompareActivation(comparisonIndex);
                 panel.querySelector(".compare-pet .compare-empty-open")?.focus();
             });
             return option;
@@ -2511,8 +2480,7 @@ function renderCompareActivation(comparisonIndex) {
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     const state = comparisonStates[comparisonIndex];
     if (!panel || !state) return;
-    const rates = calculateRoomActivation(state.slots, selectedCharacterElement(comparisonIndex), state.pet?.art === "penguin");
-    for (const slot of Object.keys(ROOM_ACTIVATION)) {
+    for (const slot of ["magic", "weapon", "armor"]) {
         const cell = panel.querySelector(`#compare-activation-list${comparisonIndex ? "-2" : ""} [data-slot="${slot}"]`);
         const selection = state.slots[slot];
         if (!selection) {
@@ -2536,37 +2504,19 @@ function renderCompareActivation(comparisonIndex) {
 
         const rate = document.createElement("strong");
         rate.className = "activation-rate-value";
-        const { roomRate, withoutPet, petBonus } = rates[slot];
-        // GMApp shows room values up to 110. This preview shows the effective probability.
-        rate.textContent = `${Math.min(100, roomRate)}%`;
-        if (petBonus) {
-            const breakdown = document.createElement("span");
-            breakdown.className = "activation-pet-breakdown";
-            const bonus = document.createElement("span");
-            bonus.className = "activation-pet-bonus";
-            bonus.textContent = `+${petBonus}`;
-            breakdown.append(`(${withoutPet}`, bonus, ")");
-            rate.append(breakdown);
-        }
+        rate.textContent = `${formatPercent(calculateActivationRate(slot, selection, comparisonIndex))}%`;
         cell.replaceChildren(toggleLabel, rate);
     }
 }
 
-function calculateRoomActivation(slots, characterElement, magicPenguin) {
-    const equipped = Object.keys(ROOM_ACTIVATION).map((slot) => slots[slot]);
-    const complete = equipped.every(Boolean);
-    const sameElement = complete && equipped.every(({ card }) => card.element === equipped[0].card.element);
-    const allGold = complete && equipped.every(({ isBlack }) => !isBlack);
-    const outfitBonus = (sameElement ? 10 : 0) + (allGold ? 10 : 0);
-    return Object.fromEntries(Object.entries(ROOM_ACTIVATION).map(([slot, { base, max }]) => {
-        const selection = slots[slot];
-        if (!selection) return [slot, null];
-        const goldBonus = selection.isBlack ? 0 : 10;
-        const characterBonus = selection.card.element === characterElement ? 10 : 0;
-        const withoutPet = base + goldBonus + characterBonus + outfitBonus;
-        const petBonus = slot === "magic" && magicPenguin ? 10 : 0;
-        return [slot, { roomRate: Math.min(max, withoutPet + petBonus), withoutPet, petBonus }];
-    }));
+function calculateActivationRate(slot, selection, comparisonIndex) {
+    const baseRate = { magic: 30, weapon: 50, armor: 50 }[slot];
+    const levelBonus = 30 * (Number(selection.level) - 1) / 8;
+    const elementBonus = selectedCharacterElement(comparisonIndex) === selection.card.element ? 10 : 0;
+    const goldBonus = selection.isBlack ? 0 : 10;
+    const hasFullGoldSet = Object.values(comparisonStates[comparisonIndex].slots).every((item) => item && !item.isBlack);
+    const fullGoldSetBonus = hasFullGoldSet ? 10 : 0;
+    return Math.min(100, baseRate + levelBonus + elementBonus + goldBonus + fullGoldSetBonus);
 }
 
 function selectedCharacterElement(comparisonIndex) {
@@ -3037,7 +2987,7 @@ function colorizeResourceText(root) {
     for (const textNode of textNodes) {
         const parent = textNode.parentElement;
         const text = textNode.nodeValue || "";
-        if (!parent || parent.closest(".resource-token, script, style, textarea, option, #pet-cards-groups p") || parent.isContentEditable || !/(HP|MP|BP)/.test(text)) continue;
+        if (!parent || parent.closest(".resource-token, script, style, textarea, option") || parent.isContentEditable || !/(HP|MP|BP)/.test(text)) continue;
         const matches = [...text.matchAll(/HP|MP|BP/g)];
         const fragment = document.createDocumentFragment();
         let cursor = 0;

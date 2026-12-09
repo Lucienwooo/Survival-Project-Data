@@ -56,7 +56,7 @@ const rangedEffects = [
     damageReflect,
 ];
 const shieldEffects = [
-    ["保護膜", "seconds", [0.5, 1, 1.5]],
+    ["金鐘罩", "seconds", [0.5, 1, 1.5]],
     ["隱身斗篷", "seconds", [1, 1.5, 2, 2.5, 3]],
     ["指南針", "seconds", [9]],
     ["惡魔之眼", "seconds", [7]],
@@ -90,7 +90,7 @@ const pendantStats = [
     ["減少 HP 恢復", "passive", [[2]]],
 ];
 const pendantEffects = [
-    ["保護膜", "seconds", [0.5, 1, 1.5]],
+    ["金鐘罩", "seconds", [0.5, 1, 1.5]],
     ["隱身斗篷", "seconds", [1, 1.5, 2]],
     ["指南針", "seconds", [9]],
     ["惡魔之眼", "seconds", [7]],

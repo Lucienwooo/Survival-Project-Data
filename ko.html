@@ -32,9 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=77">
-    <script type="module" src="./app.js?v=100"></script>
-    <script type="module" src="./rank-guide.js?v=3"></script>
+    <link rel="stylesheet" href="./styles.css?v=69">
+    <script type="module" src="./app.js?v=99"></script>
     <script type="module" src="./field-spirit-decoration.js?v=7"></script>
 </head>
 <body>
@@ -54,9 +53,9 @@
     ⠄⠄⠄⠄⠄⠄⠄⣿⡟⣷⠄⠹⣿⣿⣿⡿⠁⠄⠄⠄⠄⠄⠄⠄⠄
     -->
     <header class="site-header">
-        <a class="brand" href="./ko.html" aria-label="Survival Project Archive 首頁">
+        <a class="brand" href="./ko.html" aria-label="Survival Project: Einherjar 圖鑑首頁">
             <span class="brand-mark">SP</span>
-            <span class="brand-name">SURVIVAL PROJECT <span>/ ARCHIVE</span></span>
+            <span class="brand-name">Survival Project: Einherjar <span>/ ARCHIVE</span></span>
         </a>
         <div class="header-tools">
             <div class="header-note">
@@ -74,90 +73,6 @@
             <button id="field-spirits-toggle" class="theme-toggle field-spirit-toggle" type="button" aria-pressed="true" aria-label="精靈動畫"><span class="field-spirit-label">精靈動畫</span></button>
         </div>
     </header>
-
-    <section class="rank-guide" id="rank-guide" aria-label="階級與經驗">
-        <div class="rank-guide-bar">
-            <div class="rank-guide-icons" role="group" aria-label="階級與經驗">
-                <button type="button" class="rank-guide-pick" data-rank="0" aria-label="碎石" title="碎石" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></button>
-                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-0.png" alt="" aria-hidden="true">
-                <button type="button" class="rank-guide-pick" data-rank="1" aria-label="翡翠 1" title="翡翠 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="2" aria-label="翡翠 2" title="翡翠 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 2" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="3" aria-label="翡翠 3" title="翡翠 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 3" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="4" aria-label="翡翠 4" title="翡翠 4" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 4" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="5" aria-label="黃玉 1" title="黃玉 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 5" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="6" aria-label="黃玉 2" title="黃玉 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 6" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="7" aria-label="黃玉 3" title="黃玉 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 7" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="8" aria-label="黃玉 4" title="黃玉 4" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 8" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="9" aria-label="蛋白石 1" title="蛋白石 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 9" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="10" aria-label="蛋白石 2" title="蛋白石 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 10" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="11" aria-label="蛋白石 3" title="蛋白石 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 11" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="12" aria-label="蛋白石王" title="蛋白石王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 12" aria-hidden="true"></span></button>
-                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-12.png" alt="" aria-hidden="true">
-                <button type="button" class="rank-guide-pick" data-rank="13" aria-label="黃金 1" title="黃金 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 13" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="14" aria-label="黃金 2" title="黃金 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 14" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="15" aria-label="黃金 3" title="黃金 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 15" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="16" aria-label="黃金王" title="黃金王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 16" aria-hidden="true"></span></button>
-                <img class="rank-guide-arrow" src="./images/rank-guide/channel-arrow-16.png" alt="" aria-hidden="true">
-                <button type="button" class="rank-guide-pick" data-rank="17" aria-label="星辰 1" title="星辰 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 17" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="18" aria-label="星辰 2" title="星辰 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 18" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="19" aria-label="星辰 3" title="星辰 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 19" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="20" aria-label="星辰王" title="星辰王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" style="--rank: 20" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="21" aria-label="明月 1" title="明月 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 21; --rank-motion: url('./images/rank-guide/rank-21.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="22" aria-label="明月 2" title="明月 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 22; --rank-motion: url('./images/rank-guide/rank-22.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="23" aria-label="明月 3" title="明月 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 23; --rank-motion: url('./images/rank-guide/rank-23.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="24" aria-label="明月王" title="明月王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 24; --rank-motion: url('./images/rank-guide/rank-24.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="25" aria-label="太陽 1" title="太陽 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 25; --rank-motion: url('./images/rank-guide/rank-25.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="26" aria-label="太陽 2" title="太陽 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 26; --rank-motion: url('./images/rank-guide/rank-26.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="27" aria-label="太陽 3" title="太陽 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 27; --rank-motion: url('./images/rank-guide/rank-27.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="28" aria-label="太陽王" title="太陽王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 28; --rank-motion: url('./images/rank-guide/rank-28.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="29" aria-label="靈魂 1" title="靈魂 1" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 29; --rank-motion: url('./images/rank-guide/rank-29.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="30" aria-label="靈魂 2" title="靈魂 2" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 30; --rank-motion: url('./images/rank-guide/rank-30.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="31" aria-label="靈魂 3" title="靈魂 3" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span></button>
-                <button type="button" class="rank-guide-pick" data-rank="32" aria-label="靈魂王" title="靈魂王" aria-controls="rank-guide-list" aria-pressed="false" lang="zh-Hant" data-no-translate><span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span></button>
-            </div>
-            <button type="button" class="rank-guide-close" aria-label="收合階級列表" title="收合階級列表" hidden>×</button>
-        </div>
-        <div class="rank-guide-list" id="rank-guide-list" hidden tabindex="0" role="region" aria-label="階級與經驗">
-            <table>
-                <thead><tr><th scope="col">階級</th><th scope="col">圖示</th><th scope="col">名稱</th><th scope="col">累積經驗</th></tr></thead>
-                <tbody>
-                    <tr data-rank="0"><td>0</td><td><span class="rank-guide-icon" style="--rank: 0" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>碎石</th><td>0</td></tr>
-                    <tr data-rank="1"><td>1</td><td><span class="rank-guide-icon" style="--rank: 1" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 1</th><td>1</td></tr>
-                    <tr data-rank="2"><td>2</td><td><span class="rank-guide-icon" style="--rank: 2" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 2</th><td>50</td></tr>
-                    <tr data-rank="3"><td>3</td><td><span class="rank-guide-icon" style="--rank: 3" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 3</th><td>100</td></tr>
-                    <tr data-rank="4"><td>4</td><td><span class="rank-guide-icon" style="--rank: 4" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>翡翠 4</th><td>200</td></tr>
-                    <tr data-rank="5"><td>5</td><td><span class="rank-guide-icon" style="--rank: 5" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 1</th><td>400</td></tr>
-                    <tr data-rank="6"><td>6</td><td><span class="rank-guide-icon" style="--rank: 6" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 2</th><td>800</td></tr>
-                    <tr data-rank="7"><td>7</td><td><span class="rank-guide-icon" style="--rank: 7" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 3</th><td>1,600</td></tr>
-                    <tr data-rank="8"><td>8</td><td><span class="rank-guide-icon" style="--rank: 8" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃玉 4</th><td>2,400</td></tr>
-                    <tr data-rank="9"><td>9</td><td><span class="rank-guide-icon" style="--rank: 9" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 1</th><td>3,200</td></tr>
-                    <tr data-rank="10"><td>10</td><td><span class="rank-guide-icon" style="--rank: 10" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 2</th><td>6,400</td></tr>
-                    <tr data-rank="11"><td>11</td><td><span class="rank-guide-icon" style="--rank: 11" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石 3</th><td>12,800</td></tr>
-                    <tr data-rank="12"><td>12</td><td><span class="rank-guide-icon" style="--rank: 12" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>蛋白石王</th><td>25,600</td></tr>
-                    <tr data-rank="13"><td>13</td><td><span class="rank-guide-icon" style="--rank: 13" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 1</th><td>51,200</td></tr>
-                    <tr data-rank="14"><td>14</td><td><span class="rank-guide-icon" style="--rank: 14" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 2</th><td>102,400</td></tr>
-                    <tr data-rank="15"><td>15</td><td><span class="rank-guide-icon" style="--rank: 15" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金 3</th><td>204,800</td></tr>
-                    <tr data-rank="16"><td>16</td><td><span class="rank-guide-icon" style="--rank: 16" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>黃金王</th><td>409,600</td></tr>
-                    <tr data-rank="17"><td>17</td><td><span class="rank-guide-icon" style="--rank: 17" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 1</th><td>819,200</td></tr>
-                    <tr data-rank="18"><td>18</td><td><span class="rank-guide-icon" style="--rank: 18" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 2</th><td>1,638,400</td></tr>
-                    <tr data-rank="19"><td>19</td><td><span class="rank-guide-icon" style="--rank: 19" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰 3</th><td>3,276,800</td></tr>
-                    <tr data-rank="20"><td>20</td><td><span class="rank-guide-icon" style="--rank: 20" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>星辰王</th><td>6,553,600</td></tr>
-                    <tr data-rank="21"><td>21</td><td><span class="rank-guide-icon" data-animated style="--rank: 21; --rank-motion: url('./images/rank-guide/rank-21.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 1</th><td>13,107,200</td></tr>
-                    <tr data-rank="22"><td>22</td><td><span class="rank-guide-icon" data-animated style="--rank: 22; --rank-motion: url('./images/rank-guide/rank-22.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 2</th><td>26,214,400</td></tr>
-                    <tr data-rank="23"><td>23</td><td><span class="rank-guide-icon" data-animated style="--rank: 23; --rank-motion: url('./images/rank-guide/rank-23.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月 3</th><td>52,428,800</td></tr>
-                    <tr data-rank="24"><td>24</td><td><span class="rank-guide-icon" data-animated style="--rank: 24; --rank-motion: url('./images/rank-guide/rank-24.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>明月王</th><td>104,857,600</td></tr>
-                    <tr data-rank="25"><td>25</td><td><span class="rank-guide-icon" data-animated style="--rank: 25; --rank-motion: url('./images/rank-guide/rank-25.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 1</th><td>209,715,200</td></tr>
-                    <tr data-rank="26"><td>26</td><td><span class="rank-guide-icon" data-animated style="--rank: 26; --rank-motion: url('./images/rank-guide/rank-26.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 2</th><td>419,430,400</td></tr>
-                    <tr data-rank="27"><td>27</td><td><span class="rank-guide-icon" data-animated style="--rank: 27; --rank-motion: url('./images/rank-guide/rank-27.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽 3</th><td>838,860,800</td></tr>
-                    <tr data-rank="28"><td>28</td><td><span class="rank-guide-icon" data-animated style="--rank: 28; --rank-motion: url('./images/rank-guide/rank-28.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>太陽王</th><td>1,677,721,600</td></tr>
-                    <tr data-rank="29"><td>29</td><td><span class="rank-guide-icon" data-animated style="--rank: 29; --rank-motion: url('./images/rank-guide/rank-29.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 1</th><td>3,355,443,200</td></tr>
-                    <tr data-rank="30"><td>30</td><td><span class="rank-guide-icon" data-animated style="--rank: 30; --rank-motion: url('./images/rank-guide/rank-30.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 2</th><td>6,710,886,400</td></tr>
-                    <tr data-rank="31"><td>31</td><td><span class="rank-guide-icon" data-animated style="--rank: 31; --rank-motion: url('./images/rank-guide/rank-31.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂 3</th><td>13,421,772,800</td></tr>
-                    <tr data-rank="32"><td>32</td><td><span class="rank-guide-icon" data-animated style="--rank: 32; --rank-motion: url('./images/rank-guide/rank-32.png')" aria-hidden="true"></span></td><th scope="row" lang="zh-Hant" data-no-translate>靈魂王</th><td>26,843,545,600</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
 
     <main class="page-shell">
             <!-- 1989/06/04 --
@@ -183,7 +98,7 @@
             </div>
             <div class="intro-stats" aria-label="圖鑑資料統計">
                 <div class="stat-block"><strong id="stat-total">--</strong><span>裝備卡數量</span></div>
-                <button id="toggle-pet-cards" class="stat-block data-version-button" type="button" aria-controls="pet-cards-panel" aria-expanded="false"><strong id="stat-pets">--</strong><span>寵物卡</span></button>
+                <div class="stat-block"><strong id="stat-pets">--</strong><span>寵物卡</span></div>
                 <button id="toggle-functional-cards" class="stat-block data-version-button" type="button" aria-controls="functional-cards-panel" aria-expanded="false"><strong id="stat-functional-cards">--</strong><span>功能卡</span></button>
                 <button id="open-data-version" class="stat-block data-version-button" type="button" aria-haspopup="dialog" aria-controls="data-version-dialog"><strong>02</strong><span>資料版本</span></button>
             </div>
@@ -197,17 +112,12 @@
             </div>
         </section>
 
-        <section id="pet-cards-panel" class="functional-cards-panel" aria-labelledby="pet-cards-heading" hidden>
-            <h2 id="pet-cards-heading">寵物卡</h2>
-            <p id="pet-cards-status" class="load-status" role="status">正在讀取卡片資料...</p>
-            <div id="pet-cards-groups"></div>
-        </section>
+        <div id="catalog-view">
         <section id="functional-cards-panel" class="functional-cards-panel" aria-labelledby="functional-cards-heading" hidden>
             <h2 id="functional-cards-heading">功能卡</h2>
             <p id="functional-cards-status" class="load-status" role="status">正在讀取卡片資料...</p>
             <div id="functional-cards-groups"></div>
         </section>
-        <div id="catalog-view">
         <section id="enhancement-simulator-panel" class="enhancement-simulator-panel" aria-labelledby="enhancement-simulator-heading" hidden>
             <div class="enhancement-simulator-content">
                 <div class="character-preview-heading">
@@ -579,7 +489,7 @@
     </main>
 
     <footer class="site-footer">
-        <span>SURVIVAL PROJECT / CARD ARCHIVE</span>
+        <span>Survival Project: Einherjar / CARD ARCHIVE</span>
         <span class="footer-visits" aria-label="累計造訪次數">
             <img id="visit-counter" data-src="https://visitor-badge.laobi.icu/badge?page_id=lucienwooo.Survival-Project-Data" alt="累計造訪次數">
             <span id="visit-counter-fallback" class="footer-visits-fallback" hidden>--</span>
@@ -621,7 +531,7 @@
             <h3>資料版本01 - 2026/12/01</h3>
             <ol>
                 <li><span>四個屬性 x 1-9等 x (魔法+武器+防具) 的裝備能力值以及技能(1s/2s)</span> <strong class="version-completed">已經實裝</strong></li>
-                <li><span>寵物卡/功能卡等更多功能正在</span><strong class="version-in-progress">建置中</strong></li>
+                <li><span>功能卡已收錄銀卡組合與技能合成卡</span></li>
             </ol>
         </div>
     </dialog>
