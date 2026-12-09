@@ -1,7 +1,7 @@
 // 1989/06/04
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
-import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=4";
+import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=10";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
@@ -901,7 +901,7 @@ function getCardTextLines(card, group, level = "9") {
         ...Object.entries(card.special_stats || {}).map(([key, value]) => formatStatLine(key, value)),
         ...(card.special_skills || [])
     ];
-    return ["bow", "wand"].includes(card.art_subtype) ? lines.filter((line) => !line.includes("石像皮膚")) : [...lines];
+    return ["bow", "wand"].includes(card.art_subtype) ? lines.filter((line) => !line.includes("不動如山")) : [...lines];
 }
 
 function formatStatLine(key, value) {

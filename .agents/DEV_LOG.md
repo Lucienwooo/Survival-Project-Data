@@ -46,3 +46,5 @@
 - 2026-12-03 [Survival-Project-Data] 階級列加入原版三組箭頭與淡白外框，移除左側總開關，直接點階級展開並定位 | 四語 HTML、rank-guide.js、styles.css、images/rank-guide/
 - 2026-12-03 [Survival-Project-Data] 隱藏階級列橫向捲軸並支援滑鼠拖曳與原生觸控滑動，拖曳不觸發圖示 | rank-guide.js、styles.css、四語 HTML
 - 2026-12-06 [Survival-Project-Data] 移除重複功能卡統計，新增寵物卡展示與四語能力說明 | 四語 HTML、app.js (loadPetCatalog、renderCardGroups)、data/languages/
+- 2026-12-09 [Survival-Project-Data] 攻擊動畫改為依即時朝向切換八方向影格，修正轉向後仍沿用舊攻擊角度 | app.js (renderFrame/attack pose selection)
+- 2026-12-10 [Survival-Project-Data] 將技能 204「石像皮膚」統一更名為「不動如山」，同步裝備技能池、弓杖過濾與英日韓翻譯 | equipment-skills.js, app.js, data/languages/{en,ja,ko}.json

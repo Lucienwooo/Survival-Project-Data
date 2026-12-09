@@ -31,16 +31,21 @@ const weaponStats = [
     ["暴擊傷害固定增加", "fixed", [[30], [35], [40], [45], [50]]],
 ];
 const armorStats = [
-    ["減少防禦延遲", "passive", [[1.5], [2], [2.5], [3]]],
-    ["受到傷害減少", "passive", [[1.5], [2], [2.5], [3]]],
-    ["受擊反彈幅度減少", "passive", [[1], [2], [3]]],
-    ["增加防禦時間", "passive", [[1.5], [2], [2.5], [3]]],
-    ["防禦時反彈幅度減少", "passive", [[1.5], [2], [2.5], [3]]],
-    ["防禦時受到傷害減少", "passive", [[1]]],
+    ["受到傷害減少", "passive", [[1], [2], [3]]],
     ["受擊硬直縮短", "passive", [[1], [2], [3]]],
+    ["受擊反彈幅度減少", "passive", [[1], [2], [3]]],
     ["受擊硬直／受擊反彈同時減少", "passive", [[1, 1], [1, 2], [2, 2]]],
-    ["受到傷害增加", "passive", [[2]]],
-    ["防禦時受到傷害增加", "passive", [[2]]],
+];
+const armorEffects = [
+    ["不動如山", "seconds", [3]],
+    ["反彈傷害", "chancePercent", [100]],
+    ["瞬間移動", "chance", []],
+    attackEffect("不能近程攻擊"),
+    ["反轉", "seconds", [3]],
+    ["保護膜", "seconds", [5]],
+    ["不可遠程攻擊", "seconds", [3]],
+    ["導致對方攻擊遲鈍", "seconds", [6]],
+    ["受到傷害減少", "passive", [[1], [2], [3]]],
 ];
 const damageReflect = ["反彈傷害", "chancePercent", [60, 70, 80, 90, 100]];
 const meleeEffects = [
@@ -56,6 +61,9 @@ const rangedEffects = [
     damageReflect,
 ];
 const shieldEffects = [
+    ["不動如山", "seconds", [3]],
+    ["反彈傷害", "chancePercent", [100]],
+    ["瞬間移動", "chance", []],
     ["保護膜", "seconds", [0.5, 1, 1.5]],
     ["隱身斗篷", "seconds", [1, 1.5, 2, 2.5, 3]],
     ["指南針", "seconds", [9]],
@@ -120,7 +128,7 @@ export const equipmentSkills = {
     bow: [weaponStats, rangedEffects],
     shield: [armorStats, shieldEffects],
     pendant: [pendantStats, pendantEffects],
-    armor: [armorStats, []],
+    armor: [armorStats, armorEffects],
     boots: [bootsStats, bootsEffects],
 };
 
