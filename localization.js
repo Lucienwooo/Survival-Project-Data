@@ -11,6 +11,24 @@ let activeLanguage = "zh-Hant";
 const languagePaths = { "zh-Hant": "./", en: "./en.html", ko: "./ko.html", ja: "./ja.html" };
 let translations = {};
 let templates = [];
+const LANGUAGE_REQUEST_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(resource, options = {}, timeoutMs = LANGUAGE_REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    const abortFromCaller = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", abortFromCaller, { once: true });
+    }
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(resource, { ...options, signal: controller.signal });
+    } finally {
+        window.clearTimeout(timeoutId);
+        externalSignal?.removeEventListener("abort", abortFromCaller);
+    }
+}
 
 export function siteLanguage() {
     return activeLanguage;
@@ -114,7 +132,7 @@ async function loadPack(language) {
     if (language === "zh-Hant") return {};
     if (!packs.has(language)) {
         const url = new URL("./data/languages/" + language + ".json?v=9", import.meta.url);
-        const response = await fetch(url);
+        const response = await fetchWithTimeout(url);
         if (!response.ok) throw new Error("Language pack unavailable");
         packs.set(language, await response.json());
     }

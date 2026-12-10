@@ -11,6 +11,24 @@ const FULL_TURN = Math.PI * 2;
 const STORAGE_KEY = "sp-field-spirit-animation";
 const GIANT_HISTORY_KEY = "sp-field-spirit-giant-history";
 const ASSETS = new URL("./images/preview-battle/", import.meta.url);
+const ASSET_REQUEST_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(resource, options = {}, timeoutMs = ASSET_REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    const abortFromCaller = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", abortFromCaller, { once: true });
+    }
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(resource, { ...options, signal: controller.signal });
+    } finally {
+        window.clearTimeout(timeoutId);
+        externalSignal?.removeEventListener("abort", abortFromCaller);
+    }
+}
 
 export function spiritDirection(dx, dy) {
     return (Math.round(-Math.atan2(dy, dx) * DIRECTIONS / FULL_TURN) + DIRECTIONS) % DIRECTIONS;
@@ -213,7 +231,7 @@ function initializeFieldSpirits() {
         }
         const scheduled = generation;
         try {
-            assets ??= fetch(new URL("field-spirits.json?v=1", ASSETS))
+            assets ??= fetchWithTimeout(new URL("field-spirits.json?v=1", ASSETS))
                 .then(response => {
                     if (!response.ok) throw new Error("Field spirit metadata unavailable");
                     return response.json();

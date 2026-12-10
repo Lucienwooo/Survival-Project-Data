@@ -2,7 +2,7 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=10";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=11-stability";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json", import.meta.url);
@@ -10,6 +10,24 @@ const PET_CATALOG_URL = new URL("./data/pet-effects.json", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
 const ART_BASE_URL = new URL("./images/global_card_images/", import.meta.url);
 const CHARACTER_ART_URL = new URL("./images/characters/", import.meta.url);
+const DATA_REQUEST_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(resource, options = {}, timeoutMs = DATA_REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    const abortFromCaller = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", abortFromCaller, { once: true });
+    }
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(resource, { ...options, signal: controller.signal });
+    } finally {
+        window.clearTimeout(timeoutId);
+        externalSignal?.removeEventListener("abort", abortFromCaller);
+    }
+}
 const CARD_HKD_PRICE_PER_10K = { water: 35, fire: 35, earth: 20, wind: 15 };
 const DINGDANG_PRICE = 25;
 const DINGDANG_UNIT = 10000000;
@@ -298,7 +316,7 @@ async function loadFunctionalCards() {
     const groupsContainer = document.querySelector("#functional-cards-groups");
 
     try {
-        const response = await fetch(FUNCTIONAL_CARDS_URL);
+        const response = await fetchWithTimeout(FUNCTIONAL_CARDS_URL);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const groups = await response.json();
         document.querySelector("#stat-functional-cards").textContent = groups.reduce((count, group) => count + group.cards.length, 0);
@@ -437,7 +455,7 @@ function initializeSupportPayment() {
 async function loadPetCatalog() {
     const status = document.querySelector("#pet-cards-status");
     try {
-        const response = await fetch(PET_CATALOG_URL, { cache: "no-cache" });
+        const response = await fetchWithTimeout(PET_CATALOG_URL, { cache: "no-cache" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const incoming = await response.json();
         if (!Array.isArray(incoming) || incoming.length === 0 || incoming.some((pet) =>
@@ -474,17 +492,21 @@ async function loadCatalog() {
         let catalog;
         let usingLocalBackup = false;
         try {
-            const response = await fetch(DATA_URL, { cache: "no-cache" });
+            const response = await fetchWithTimeout(DATA_URL, { cache: "no-cache" });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             catalog = await response.json();
         } catch (error) {
             console.warn("Unable to load the published catalog; trying the local backup.", error);
-            const backupResponse = await fetch(LOCAL_BACKUP_DATA_URL, { cache: "no-cache" });
+            const backupResponse = await fetchWithTimeout(LOCAL_BACKUP_DATA_URL, { cache: "no-cache" });
             if (!backupResponse.ok) throw new Error(`Local backup returned HTTP ${backupResponse.status}`);
             catalog = await backupResponse.json();
             usingLocalBackup = true;
         }
+        if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) {
+            throw new Error("Invalid card catalog");
+        }
         cards = Object.values(catalog).filter((card) => card && card.id !== undefined && card.art_subtype);
+        if (!cards.length) throw new Error("Card catalog is empty");
         applySavedCardEdits();
         cards.sort((first, second) => Number(first.id) - Number(second.id));
         characterStatMaximumsCache = null;
@@ -1850,7 +1872,7 @@ async function initializeEnhancementCharacterPreview() {
                 loadImage(battleAssetPath + ".webp", "2"),
                 loadImage("./images/preview-battle/machi-forest.webp", "1"),
                 loadImage("./images/preview-battle/forest-attack-effects.webp", "1"),
-                fetch(manifest).then((response) => {
+                fetchWithTimeout(manifest).then((response) => {
                     if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
                     return response.json();
                 })
@@ -2003,7 +2025,7 @@ async function initializeEnhancementCharacterPreview() {
         })
     );
     try {
-        const response = await fetch(new URL(`./data/character-preview-sprites.json?v=${assetVersion}`, import.meta.url));
+        const response = await fetchWithTimeout(new URL(`./data/character-preview-sprites.json?v=${assetVersion}`, import.meta.url));
         if (!response.ok) throw new Error(`Character sprite manifest request failed: ${response.status}`);
         spritesManifest = await response.json();
         if (
@@ -2236,7 +2258,7 @@ async function loadExchangeRates() {
     }
 
     try {
-        const response = await fetch(EXCHANGE_RATE_URL, { cache: "no-store" });
+        const response = await fetchWithTimeout(EXCHANGE_RATE_URL, { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (!isValidExchangeRateData(data)) throw new Error("Invalid exchange rate data");
