@@ -33,6 +33,13 @@ jobs:
           cp data/cards.json data/functional-cards.json data/character-preview-sprites.json data/pet-effects.json site-artifact/data/
           cp -r data/languages site-artifact/data/
           rsync -a --exclude='寂寞習近平.jpg' images/ site-artifact/images/
+      - name: Keep server release notices out of the public catalog
+        working-directory: site-artifact
+        run: |
+          if LC_ALL=C grep -inE '(^|[^A-Za-z0-9_])(SPE([^A-Za-z0-9_]|$)|[rR][0-9]+([^A-Za-z0-9_]|$))|預計於|待伺服器切換|預定上線' *.html *.js data/*.json data/languages/*.json; then
+            echo "::error::Remove internal release notes from catalog content and translations."
+            exit 1
+          fi
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
         with:

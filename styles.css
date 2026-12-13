@@ -825,7 +825,7 @@ html[data-theme="light"] .footer-visits img { filter: invert(1); }
 .data-version-body ol { margin: 12px 0 0; padding-inline-start: 1.4em; }
 .data-version-body li + li { margin-top: 8px; }
 .version-completed { color: var(--stat-melee-text); }
-.version-in-progress { color: var(--skill-maximum); }
+.version-ongoing { color: var(--aurora-green); }
 .sponsor-section { padding-top: 15px; border-top: 1px solid var(--line); }
 .sponsor-section h2, .sponsor-section h3 { margin: 0 0 8px; color: var(--acid); font-size: 13px; }
 .sponsor-section p { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }

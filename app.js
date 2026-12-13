@@ -2,11 +2,11 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=12-xsp";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=13-pets";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
-const DATA_URL = new URL("./data/cards.json?v=20261213-xsp", import.meta.url);
-const PET_CATALOG_URL = new URL("./data/pet-effects.json?v=20261213-xsp", import.meta.url);
+const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
+const PET_CATALOG_URL = new URL("./data/pet-effects.json?v=20261213-03", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
 const ART_BASE_URL = new URL("./images/global_card_images/", import.meta.url);
 const CHARACTER_ART_URL = new URL("./images/characters/", import.meta.url);
@@ -507,6 +507,7 @@ async function loadCatalog() {
         cards = Object.values(catalog).filter((card) => card && card.id !== undefined && card.art_subtype);
         if (!cards.length) throw new Error("Card catalog is empty");
         applySavedCardEdits();
+        cards.forEach(correctLegacyFireSword);
         cards.sort((first, second) => Number(first.id) - Number(second.id));
         characterStatMaximumsCache = null;
         elementFilter.value = "";
@@ -1135,6 +1136,13 @@ function exitEditMode() {
     renderCards();
 }
 
+// Older editor snapshots include every card, even when the player edited a different one.
+function correctLegacyFireSword(card) {
+    if (Number(card.id) === 1123 && card.stats?.mp_consumption === 18) {
+        card.stats.mp_consumption = -18;
+    }
+}
+
 function applySavedCardEdits() {
     try {
         const saved = JSON.parse(localStorage.getItem("sp-card-catalog-edits") || "{}");
@@ -1285,6 +1293,7 @@ async function importCardData(file) {
                 _text_overrides: source._text_overrides && typeof source._text_overrides === "object" && !Array.isArray(source._text_overrides) ? source._text_overrides : null
             };
         });
+        cards.forEach(correctLegacyFireSword);
         characterStatMaximumsCache = null;
         persistCardEdits();
         renderSpecialSkillFilters();
