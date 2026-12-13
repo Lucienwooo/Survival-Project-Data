@@ -50,3 +50,4 @@
 - 2026-12-10 [Survival-Project-Data] 將技能 204「石像皮膚」統一更名為「不動如山」，同步裝備技能池、弓杖過濾與英日韓翻譯 | equipment-skills.js, app.js, data/languages/{en,ja,ko}.json
 - 2026-12-13 [Survival-Project-Data] 修正火劍各級 MP 減耗，寵物圖鑑分為 15 隻原版與 6 隻 XSP，四語驗證 | app.js (loadPetCatalog/createStatItem)、data/cards.json、data/pet-effects.json、data/languages
 - 2026-12-13 [Survival-Project-Data] 資料版本 03 更新三寵能力及持續更新標記，移除伺服器預告並加入發布檢查，修正舊存檔及匯入火劍 MP 減耗 | app.js (correctLegacyFireSword)、pet-effects.json、data/languages、index.html、styles.css、pages.yml
+- 2026-12-14 [Survival-Project-Data] 四語留言下方預備手動版位與 Google CMP 同意及撤回機制，兩項開關均關閉，更新隱私權說明 | catalog-ads.js (initializeCommentsAd、canRequestAd)、index.html、privacy*.html、generate-language-pages.mjs、styles.css、pages.yml

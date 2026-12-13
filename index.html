@@ -32,10 +32,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=78">
+    <link rel="stylesheet" href="./styles.css?v=79">
     <script type="module" src="./app.js?v=103-pets"></script>
     <script type="module" src="./rank-guide.js?v=3"></script>
     <script type="module" src="./field-spirit-decoration.js?v=8-stability"></script>
+    <script type="module" src="./catalog-ads.js?v=1"></script>
 </head>
 <body>
     <!-- 1989/06/04 --
@@ -448,10 +449,15 @@
                 <h2 id="player-comments-title">玩家留言</h2>
                 <p>歡迎回報資料錯誤、分享攻略或交流遊戲資訊。</p>
             </div>
-            <p data-no-translate style="font-size:0.85rem;margin:0.25rem 0 0.75rem"><a id="comments-privacy-link" data-no-translate href="./privacy.html" lang="zh-Hant">隱私權政策</a></p>
+            <p data-no-translate style="font-size:0.85rem;margin:0.25rem 0 0.75rem"><a id="comments-privacy-link" data-no-translate href="./privacy.html" lang="zh-Hant">隱私權政策</a>
+                <button id="ad-preferences" type="button" hidden>隱私權和 Cookie 設定</button>
+            </p>
             <div id="player-comments-widget" class="player-comments-widget" data-waline-server="https://survivalprojectdata.vercel.app" aria-label="玩家留言討論區"></div>
             <p id="player-comments-status" class="player-comments-status" role="status" hidden></p>
         </section>
+        <aside id="comments-ad" aria-labelledby="comments-ad-label" data-no-translate hidden>
+            <span id="comments-ad-label">廣告</span>
+        </aside>
         </div>
         <section id="currency-panel" class="currency-panel" aria-labelledby="currency-heading" hidden>
             <div class="currency-heading">

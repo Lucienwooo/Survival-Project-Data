@@ -802,6 +802,10 @@ html[data-theme="light"] .activation-pet-bonus { background: #484431; border-rad
 .player-comments-heading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .player-comments-widget, .giscus { width: 100%; max-width: 100%; min-width: 0; }
 .player-comments-status { color: var(--muted); font-size: 12px; }
+#comments-ad[hidden], #ad-preferences[hidden] { display: none; }
+#comments-ad { min-width: 0; margin: 0 0 40px; padding-top: 16px; border-top: 1px solid var(--line); text-align: center; }
+#comments-ad-label { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
+#ad-preferences { margin-inline-start: 0.75rem; padding: 0; border: none; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .site-footer { min-height: 53px; padding: 0 5.4vw; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; color: var(--ink-soft); background: var(--deep); font-size: 10px; }
 .site-footer > span:first-child { justify-self: start; font-family: "Barlow Condensed", sans-serif; letter-spacing: 1px; }
 .footer-visits { display: inline-flex; align-items: center; justify-self: center; min-height: 20px; }
