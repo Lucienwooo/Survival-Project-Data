@@ -118,7 +118,7 @@
             "attack_time": -18,
             "attack_damage": 27,
             "attack_delay": 18,
-            "mp_consumption": 18
+            "mp_consumption": -18
         },
         "special_stats": {},
         "special_skills": [],

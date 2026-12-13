@@ -813,5 +813,19 @@
   "叮噹牌價": "DingDang price",
   "叮噹牌價貨幣": "DingDang price currency",
   "叮噹牌價可自訂，預設每 1,000 萬叮噹 HK$25，可選 HKD／TWD／CNY。": "DingDang price is editable. Default: HK$25 per 10 million DingDang; choose HKD, TWD or CNY.",
-  "叮噹估值 = 持有叮噹數 ÷ 10,000,000 × 自訂牌價，再換算至各幣別": "DingDang value = quantity ÷ 10,000,000 × custom price, converted to each currency"
+  "叮噹估值 = 持有叮噹數 ÷ 10,000,000 × 自訂牌價，再換算至各幣別": "DingDang value = quantity ÷ 10,000,000 × custom price, converted to each currency",
+  "原版寵物": "Original pets",
+  "中國私服XSP寵物": "Pets from XSP, a Chinese private server",
+  "熊貓": "Panda",
+  "跟隨主人，自動拾取場地上的精靈。每 20 秒讓主人穿牆 6 秒。": "Follows you and collects spirits on the field. Every 20 seconds, you can pass through walls for 6 seconds.",
+  "狸貓": "Tanuki",
+  "跟隨主人，自動拾取場地上的精靈。每 20 秒發動「百步穿楊」，持續 5 秒。": "Follows you and collects spirits on the field. Activates Sure Shot for 5 seconds every 20 seconds.",
+  "神雞": "Chick",
+  "每 20 秒攻擊最近的存活敵人。每次有 70% 機率造成 85 點傷害，或有 30% 機率讓敵人旋轉 3 秒。": "Attacks the nearest living enemy every 20 seconds. Each attack has a 70% chance to deal 85 damage or a 30% chance to make the enemy spin for 3 seconds.",
+  "金豬": "Golden Pig",
+  "裝備後，適用寵物加成的任務可獲得 3 倍彩金。不主動攻擊，也不增加經驗值。": "Triples the Code earned from quests that allow pet bonuses while equipped. It does not attack or increase EXP.",
+  "惡魔豬": "Demon Pig",
+  "跟隨主人，自動追蹤並拾取場地上的精靈。武器卡與防具卡的技能發動率各提升 10%。SPE 預計於 r9 加入。": "Follows you and tracks down spirits to collect them. Increases weapon and armor card skill activation rates by 10% each. Planned for SPE r9.",
+  "超級神猴": "Super Monkey",
+  "追蹤場地上的精靈，每 20 秒攻擊一次。每次合成消耗 640,000 彩金及 1,600 張火屬性白卡，隨機重抽兩個特殊技能與發動率。SPE 預計於 r9 加入。": "Tracks spirits and attacks once every 20 seconds. Spend 640,000 Code and 1,600 white Fire cards to reroll both special skills and their activation rate. Planned for SPE r9."
 }

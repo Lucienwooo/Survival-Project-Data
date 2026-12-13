@@ -2,11 +2,11 @@
 import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
 import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=11-stability";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=12-xsp";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
-const DATA_URL = new URL("./data/cards.json", import.meta.url);
-const PET_CATALOG_URL = new URL("./data/pet-effects.json", import.meta.url);
+const DATA_URL = new URL("./data/cards.json?v=20261213-xsp", import.meta.url);
+const PET_CATALOG_URL = new URL("./data/pet-effects.json?v=20261213-xsp", import.meta.url);
 const LOCAL_BACKUP_DATA_URL = new URL("./data/cards.local-backup.json", import.meta.url);
 const ART_BASE_URL = new URL("./images/global_card_images/", import.meta.url);
 const CHARACTER_ART_URL = new URL("./images/characters/", import.meta.url);
@@ -463,16 +463,15 @@ async function loadPetCatalog() {
             || typeof pet.name !== "string" || typeof pet.description !== "string")) {
             throw new Error("Invalid pet catalog");
         }
-        // Keep the archival variants in the data, but hide the duplicate run in the preview.
-        previewPets = incoming.filter(({ id }) => id < 5100 || id > 5910);
+        // Only original pets take part in the character simulator.
+        previewPets = incoming.filter(({ id }) => id >= 5000 && id <= 5014);
+        const xspPets = incoming.filter(({ id }) => id >= 5015 && id <= 5020);
         const petGroups = [
-            { heading: "寵物能力", cards: previewPets },
-            { heading: "一般卡", cards: incoming.filter(({ id }) => id >= 5100 && id < 5200) },
-            { heading: "天使寵物", cards: incoming.filter(({ id }) => id >= 5200 && id < 5900) },
-            { heading: "活動寵物", cards: incoming.filter(({ id }) => id >= 5900 && id <= 5910) },
+            { heading: "原版寵物", cards: previewPets },
+            { heading: "中國私服XSP寵物", cards: xspPets },
         ].filter(({ cards }) => cards.length > 0);
         renderCardGroups(document.querySelector("#pet-cards-groups"), petGroups, petArtwork);
-        document.querySelector("#stat-pets").textContent = incoming.length;
+        document.querySelector("#stat-pets").textContent = previewPets.length + xspPets.length;
         status.hidden = true;
         comparisonStates.forEach((state, index) => {
             if (!state.pet) return;
@@ -720,7 +719,8 @@ function createStatItem(key, value, sortable = false) {
     const [increaseLabel, decreaseLabel] = effectLabels[key];
     const label = document.createElement("span");
     label.className = "card-effect-label";
-    label.textContent = value < 0 ? decreaseLabel : increaseLabel;
+    // Translate the complete label before HP/MP/BP highlighting splits the text.
+    label.textContent = translate(value < 0 ? decreaseLabel : increaseLabel);
     const valueText = document.createElement("span");
     valueText.className = "card-effect-value";
     valueText.textContent = `${formatPercent(Math.abs(value))}%`;

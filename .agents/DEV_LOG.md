@@ -48,3 +48,4 @@
 - 2026-12-06 [Survival-Project-Data] 移除重複功能卡統計，新增寵物卡展示與四語能力說明 | 四語 HTML、app.js (loadPetCatalog、renderCardGroups)、data/languages/
 - 2026-12-09 [Survival-Project-Data] 攻擊動畫改為依即時朝向切換八方向影格，修正轉向後仍沿用舊攻擊角度 | app.js (renderFrame/attack pose selection)
 - 2026-12-10 [Survival-Project-Data] 將技能 204「石像皮膚」統一更名為「不動如山」，同步裝備技能池、弓杖過濾與英日韓翻譯 | equipment-skills.js, app.js, data/languages/{en,ja,ko}.json
+- 2026-12-13 [Survival-Project-Data] 修正火劍各級 MP 減耗，寵物圖鑑分為 15 隻原版與 6 隻 XSP，四語驗證 | app.js (loadPetCatalog/createStatItem)、data/cards.json、data/pet-effects.json、data/languages

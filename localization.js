@@ -131,7 +131,7 @@ function localizeTree(root) {
 async function loadPack(language) {
     if (language === "zh-Hant") return {};
     if (!packs.has(language)) {
-        const url = new URL("./data/languages/" + language + ".json?v=9", import.meta.url);
+        const url = new URL("./data/languages/" + language + ".json?v=10-xsp", import.meta.url);
         const response = await fetchWithTimeout(url);
         if (!response.ok) throw new Error("Language pack unavailable");
         packs.set(language, await response.json());
