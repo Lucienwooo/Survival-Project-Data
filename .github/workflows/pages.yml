@@ -33,6 +33,30 @@ jobs:
           cp data/cards.json data/functional-cards.json data/character-preview-sprites.json data/pet-effects.json site-artifact/data/
           cp -r data/languages site-artifact/data/
           rsync -a --exclude='寂寞習近平.jpg' images/ site-artifact/images/
+      - name: Verify published catalog files and consent entry points
+        run: |
+          for file in site-artifact/*.{html,js,css,xml,ico} site-artifact/data/*.json site-artifact/data/languages/*.json; do
+            if [[ ! -s "$file" ]] || ! cmp "${file#site-artifact/}" "$file"; then
+              echo "::error::Empty or mismatched catalog file $file"
+              exit 1
+            fi
+          done
+          cd site-artifact
+          for entry in app.js catalog-ads.js localization.js styles.css data/cards.json; do
+            test -s "$entry"
+          done
+          for page in index.html en.html ja.html ko.html; do
+            grep -q 'id="comments-ad".*hidden' "$page"
+            grep -q 'id="ad-preferences".*hidden' "$page"
+            grep -Fq 'src="./catalog-ads.js?' "$page"
+          done
+          for page in privacy.html privacy-en.html privacy-ja.html privacy-ko.html; do
+            test -s "$page"
+            if grep -Eq 'catalog-ads\.js|adsbygoogle\.js|fundingchoicesmessages\.' "$page"; then
+              echo "::error::Keep the privacy policy independent of ad and consent scripts"
+              exit 1
+            fi
+          done
       - name: Keep server release notices out of the public catalog
         working-directory: site-artifact
         run: |
