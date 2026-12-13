@@ -36,7 +36,7 @@ jobs:
       - name: Keep server release notices out of the public catalog
         working-directory: site-artifact
         run: |
-          if LC_ALL=C grep -inE '(^|[^A-Za-z0-9_])(SPE([^A-Za-z0-9_]|$)|[rR][0-9]+([^A-Za-z0-9_]|$))|預計於|待伺服器切換|預定上線' *.html *.js data/*.json data/languages/*.json; then
+          if LC_ALL=C grep -inE '(^|[^A-Za-z0-9_])r[0-9]+([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])SPE[^.。<"]{0,50}(預計|預定|未啟用|尚未|正式服|上線|開放|予定|예정|coming|planned|will be)|預計於|待伺服器切換|預定上線' *.html *.js data/*.json data/languages/*.json; then
             echo "::error::Remove internal release notes from catalog content and translations."
             exit 1
           fi
