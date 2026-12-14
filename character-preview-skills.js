@@ -20,6 +20,7 @@ export function createPreviewSkills(random = Math.random) {
     let receiveEnabled = false;
     let effects = [];
     let lastMovement = null;
+    let boosted = false;
     let time = 0;
     const current = (name) => effects.find((effect) => !effect.visualOnly && effect.name === name);
     const active = (name) => Boolean(current(name));
@@ -32,6 +33,7 @@ export function createPreviewSkills(random = Math.random) {
         receiveEnabled = false;
         effects = [];
         lastMovement = null;
+        boosted = false;
         time = 0;
     }
 
@@ -104,13 +106,17 @@ export function createPreviewSkills(random = Math.random) {
     }
 
     function movement(kind) {
-        if (lastMovement === kind) return;
+        const armor = sources.armor;
+        const running = kind === "run" && armor?.type === "boots" && !sealed("boots");
+        if (lastMovement === kind && (!boosted || running)) return boosted;
         lastMovement = kind;
-        const type = sources.armor?.type;
-        if ((type === "boots" && kind === "run") || (type === "pendant" && kind === "idle")) {
-            const proc = roll("armor", (name) => buffs.has(name) && !active(name));
+        // One roll on entering a run. The optional shoe skill shares that activation.
+        boosted = running && random() * 100 < armor.activation;
+        if (boosted || (armor?.type === "pendant" && kind === "idle")) {
+            const proc = roll("armor", (name) => buffs.has(name) && !active(name), false, boosted);
             if (proc) show(proc, "player");
         }
+        return boosted;
     }
 
     function guard() {

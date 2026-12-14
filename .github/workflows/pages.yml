@@ -42,7 +42,7 @@ jobs:
             fi
           done
           cd site-artifact
-          for entry in app.js catalog-ads.js localization.js styles.css data/cards.json character-preview-simulation.js character-preview-magic.js character-preview-skills.js character-preview-skill-fx.js data/preview-fighters.json images/preview-battle/forest-battle.json images/preview-battle/forest-hud.png images/preview-battle/forest-hud.json images/preview-battle/forest-magic.json images/preview-battle/forest-magic-{water,fire,earth,wind}.png; do
+          for entry in app.js catalog-ads.js localization.js styles.css data/cards.json character-preview-simulation.js character-preview-magic.js character-preview-skills.js character-preview-skill-fx.js data/preview-fighters.json images/preview-battle/forest-battle.json images/preview-battle/forest-hud.png images/preview-battle/forest-hud.json images/preview-battle/forest-magic.json images/preview-battle/forest-magic-{water,fire,earth,wind}.png images/preview-battle/forest-guard.json images/preview-battle/forest-guard.png images/preview-battle/forest-skills.json images/preview-battle/forest-skills.png images/preview-battle/forest-boots.json images/preview-battle/forest-boots-{water,fire,earth,wind}.png; do
             test -s "$entry"
           done
           for page in index.html en.html ja.html ko.html; do

@@ -1,10 +1,10 @@
 // 1989/06/04
-import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=7";
-import { createPreviewBattle } from "./character-preview-battle.js?v=14";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=5";
-import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=3";
+import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=8";
+import { createPreviewBattle } from "./character-preview-battle.js?v=15";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=6";
+import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=4";
 import { MAGIC_DAMAGE_BASE, previewSpell } from "./character-preview-magic.js?v=1";
-import { drawSkillEffects } from "./character-preview-skill-fx.js?v=2";
+import { drawSkillEffects } from "./character-preview-skill-fx.js?v=3";
 import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
 import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=17-magic";
 
@@ -1566,7 +1566,7 @@ function previewSkillSource(selection, rate) {
     const chosen = getCardSkillSelection(card, options);
     const choices = ["one", "two"].map((slot) => options[slot].find((v) => v.key === chosen[slot]))
         .filter((skill) => skill && skill.kind !== "passive" && skill.kind !== "fixed");
-    if (!choices.length) return null;
+    if (!choices.length && card.art_subtype !== "boots") return null;
     return {
         key: JSON.stringify([card.id, level, isBlack, chosen.one, chosen.two]),
         type: card.art_subtype, choices, activation: rate.effective, chance: skillChanceLimit(level)
@@ -1631,6 +1631,7 @@ function previewEquipment(character, fighter, number, state = comparisonStates[0
     };
     const speed = factor(protection, "max_speed");
     const accel = factor(protection, "acceleration");
+    const wearingBoots = armorKind === "boots";
     const wornArmor = armorKind === "armor";
     const raisedShield = armorKind === "shield";
     const mitigation = Math.max(0, 1 - reduction.damage / 100);
@@ -1644,14 +1645,15 @@ function previewEquipment(character, fighter, number, state = comparisonStates[0
         attackMelee: attack("melee"),
         attackRanged: attack("ranged"),
         motion: {
-            walkSpeed: fighter.walkSpeed * speed,
+            flyer: [2, 4, 8, 12].includes((number - 1) % 12 + 1),
+            walkSpeed: wearingBoots ? fighter.walkSpeed : fighter.walkSpeed * speed,
             runSpeed: Math.max(1, fighter.runSpeed * speed),
-            walkAcceleration: fighter.walkAcceleration * accel,
+            walkAcceleration: wearingBoots ? fighter.walkAcceleration : fighter.walkAcceleration * accel,
             runAcceleration: fighter.runAcceleration * accel,
             turnRate: fighter.turnRate,
             turnAcceleration: fighter.turnAcceleration
         },
-        boots: armorKind === "boots" ? armor.card.element : null,
+        boots: wearingBoots ? { element: armor.card.element, level: Number(armor.level) } : null,
         runDrain: fighter.runDrain * factor(protection, "bp_consumption"),
         guardTime: Math.max(1, scale(fighter.defenseTime, protection, "defense_time")),
         guardDelay: scale(fighter.defenseDelay, protection, "evasion_time"),
@@ -1786,7 +1788,10 @@ async function initializeEnhancementCharacterPreview() {
             loadout = previewEquipment(previewCharacter(), fighters[number], number);
             loadout.receiveEnabled = receiveEnabled;
             areaHint.hidden = !loadout.magic?.area;
-            if (loadout.magic) loadMagicSheet(loadout.magic.element);
+            if (loadout.magic) loadElementSheet("magic", atlas.magic, loadout.magic.element);
+            if (loadout.boots && loadout.boots.level !== 9) {
+                loadElementSheet("boots", atlas.bootSheets, loadout.boots.element);
+            }
         }
         return loadout;
     };
@@ -1833,14 +1838,14 @@ async function initializeEnhancementCharacterPreview() {
         image.src = url.href;
     });
 
-    // Decode only the equipped element. Normal play never needs the four magic sheets.
-    const loadMagicSheet = async (element) => {
-        const fx = atlas.magic[element];
+    // Decode the equipped element on demand. Lv.9 boots are in the base sheet.
+    const loadElementSheet = async (kind, sheets, element) => {
+        const fx = sheets[element] ??= {};
         if (!fx || fx.sheet || fx.loading) return;
         const slug = { 水: "water", 火: "fire", 土: "earth", 風: "wind" }[element];
         fx.loading = true;
         try {
-            fx.sheet = await loadImage("./images/preview-battle/forest-magic-" + slug + ".png", "1");
+            fx.sheet = await loadImage("./images/preview-battle/forest-" + kind + "-" + slug + ".png", "1");
             fx.failed = false;
         } catch (error) {
             fx.failed = true;
@@ -1889,18 +1894,19 @@ async function initializeEnhancementCharacterPreview() {
         const [sourceX, sourceY, width, height, anchorX, anchorY] = activeSprite.frames[frame];
         context.imageSmoothingEnabled = false;
         battle.drawBackground();
-        const moving = ["walk", "run", "backoff"].includes(kind) && Math.hypot(motion.vx, motion.vy) > 25;
-        battle.drawGround(time, motion, moving && !battle.skills.sealed("boots") ? readLoadout().boots : null);
+        battle.drawGround(time, motion, simulation.boots);
         const goblinBehind = battle.y <= motion.y;
         if (goblinBehind) battle.drawGoblin(time);
         if (battle.skills.active("隱身斗篷")) context.globalAlpha = 0.38;
         context.drawImage(activeSheet, sourceX, sourceY, width, height,
             Math.round(motion.x - anchorX), Math.round(motion.y - anchorY), width, height);
         context.globalAlpha = 1;
-        if (kind === "attackMelee" || kind === "attackRanged") battle.drawAttackEffect(motion, 1, spriteNumber, frame);
+        if (kind === "attackMelee" || kind === "attackRanged" || (kind === "defense" && spriteNumber === 18)) {
+            battle.drawAttackEffect(motion, 1, spriteNumber, frame);
+        }
         if (!goblinBehind) battle.drawGoblin(time);
-        battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1, simulation.charging);
-        drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel);
+        battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1, simulation.charging, simulation.boots);
+        drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel, atlas.skills);
         updateStatus(kind, direction);
         updateReceiveStatus(time);
         animationFrameId = requestAnimationFrame(renderFrame);
@@ -1931,9 +1937,17 @@ async function initializeEnhancementCharacterPreview() {
                 loadData("./data/preview-fighters.json?v=1"),
                 loadImage("./images/preview-battle/forest-hud.png", "1"),
                 loadData("./images/preview-battle/forest-hud.json?v=1"),
-                loadData("./images/preview-battle/forest-magic.json?v=1")
-            ]).then(([sheet, floor, attackSheet, battleData, profiles, hudSheet, hudData, magic]) => {
-                atlas = { ...battleData, magic, hud: { sheet: hudSheet, pointer: hudData.pointer } };
+                loadData("./images/preview-battle/forest-magic.json?v=1"),
+                loadImage("./images/preview-battle/forest-skills.png", "1"),
+                loadData("./images/preview-battle/forest-skills.json?v=1"),
+                loadImage("./images/preview-battle/forest-guard.png", "1"),
+                loadData("./images/preview-battle/forest-guard.json?v=1"),
+                loadData("./images/preview-battle/forest-boots.json?v=1")
+            ]).then(([sheet, floor, attackSheet, battleData, profiles, hudSheet, hudData, magic,
+                skillSheet, skills, guardSheet, guardFrames, bootLevels]) => {
+                atlas = { ...battleData, magic, hud: { sheet: hudSheet, pointer: hudData.pointer },
+                    skills: { ...skills, sheet: skillSheet }, guard: { frames: guardFrames, sheet: guardSheet },
+                    bootLevels, bootSheets: {} };
                 fighters = profiles;
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
                 resetPreviewFight();

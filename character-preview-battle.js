@@ -1,5 +1,5 @@
-import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
-import { createPreviewSkills } from "./character-preview-skills.js?v=3";
+import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=8";
+import { createPreviewSkills } from "./character-preview-skills.js?v=4";
 import { createSpellEffects } from "./character-preview-magic.js?v=1";
 
 const TAU = 2 * Math.PI;
@@ -19,16 +19,16 @@ const MAX_FLIGHT = 4000;
 const MAX_TRAPS = 4;
 const DEFAULT_PLAYER_BODY = [-10, -13, 10, 13];
 const DEFAULT_SHOT_BODY = [-5, -5, 5, 5];
-// These light sprites include a dark matte. Blend them into the scene,
-// while leaving opaque projectiles, mines, and characters on source-over.
-const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 13, 14, 15, 17, 18, 19, 20, 21, 22]);
+// Light sprites have a dark matte. Will's two traps use a light matte instead.
+const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 11, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23]);
+const SPEED_LINES_FPS = 15;
 // RangedAttack.FlightOf, Lifetime and Hovers use different rules for a few
 // characters. A shot's speed and frame timing come from the current fighter.
 const SPECIAL_RANGED = {
     7: { lifetimeMs: 840 },
     19: { lifetimeMs: 700 },
     8: { hover: true },
-    11: { lifetimeMs: 2800, steering: 3.4 },
+    11: { lifetimeMs: 2800, steered: true },
     12: { armAfterMs: 490 },
 };
 
@@ -95,10 +95,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     let stunnedUntil = -Infinity;
     let stunDuration = 250;
     let guardAt = -Infinity;
-    let nextBootAt = 0;
     let projectiles = [];
     let impacts = [];
-    let footsteps = [];
     const spells = createSpellEffects({
         atlas, context, depth: PREVIEW_DEPTH, drawFrame, hitGoblin, goblin,
         overlaps: (box, x, y) => boxesHit(box, atlas.goblin.body[goblin.facing], x - goblin.x, y - goblin.y)
@@ -144,10 +142,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         damageLabels = [];
         playerTrail.width = 0;
         guardAt = -Infinity;
-        nextBootAt = 0;
         projectiles = [];
         impacts = [];
-        footsteps = [];
     }
 
     function spendResource(type, amount) {
@@ -226,15 +222,18 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     function drawAttackEffect(motion, scale, character, frameIndex) {
-        const frame = atlas.attackEffects[character]?.[frameIndex];
+        const guard = atlas.guard?.frames[character]?.[frameIndex];
+        const frame = guard ?? atlas.attackEffects[character]?.[frameIndex];
         if (!frame) return;
-        context.globalCompositeOperation = "screen";
-        drawFrame(frame, motion.x, motion.y, scale, attackSheet);
-        context.globalCompositeOperation = "source-over";
+        context.save();
+        // Will's advanced overlay is painted on a near-white matte.
+        context.globalCompositeOperation = character === 24 ? "darken" : "screen";
+        drawFrame(frame, motion.x, motion.y, scale, guard ? atlas.guard.sheet : attackSheet);
+        context.restore();
     }
 
-    function addImpact(timestamp, frames, image = sheet) {
-        if (frames?.length) impacts.push({ startedAt: timestamp, frames, image, x: goblin.x, y: goblin.y });
+    function addImpact(timestamp, frames, image = sheet, blend = "screen") {
+        if (frames?.length) impacts.push({ startedAt: timestamp, frames, image, blend, x: goblin.x, y: goblin.y });
     }
 
     function beginCast(spell) {
@@ -272,15 +271,17 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         const y = motion.y + Math.cos(heading) * spread * PREVIEW_DEPTH;
         const speed = (hit.shotSpeed ?? 390) * speedMultiplier;
         projectiles.push({
-            ...profile, x, y, angle, distance: 0, createdAt: timestamp, damage,
+            ...profile, x, y, angle, offset, distance: 0, createdAt: timestamp, damage,
             rules, scale, speed, hit, ghost, frameMs: hit.shotFrameMs || 45,
-            glow: GLOW_PROJECTILES.has(character),
+            blend: rules.armAfterMs ? "darken" : GLOW_PROJECTILES.has(character) || ghost ? "screen" : "source-over",
+            impactBlend: character === 24 ? "darken" : "screen",
         });
     }
 
-    function advanceShot(shot, timestamp, delta, turn, previousX, previousY) {
+    function advanceShot(shot, timestamp, delta, heading, previousX, previousY) {
         const { rules } = shot;
         const age = timestamp - shot.createdAt;
+        if (rules.steered) shot.angle = heading + shot.offset;
         const index = shotFrameIndex(shot, age);
         if (shot.areaFrames) {
             if (age >= shot.shot.length * shot.frameMs) return false;
@@ -289,7 +290,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
                 && boxesHit(area, atlas.goblin.body[goblin.facing], shot.x - goblin.x, shot.y - goblin.y)) {
                 const angle = Math.atan2((goblin.y - shot.y) / PREVIEW_DEPTH, goblin.x - shot.x);
                 hitGoblin(timestamp, shot.damage, angle, shot.hit);
-                addImpact(timestamp, shot.impact);
+                addImpact(timestamp, shot.impact, sheet, shot.impactBlend);
                 shot.landed = true;
             }
             return true;
@@ -299,10 +300,11 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         // for one second. Will's trap flies for 490 ms, then stays armed.
         const end = Math.min(age, rules.armAfterMs ?? rules.lifetimeMs ?? Infinity);
         const start = Math.max(0, age - delta * 1000);
-        const elapsed = Math.max(0, end - start) / 1000;
+        const elapsed = rules.steered && age === 0 ? delta : Math.max(0, end - start) / 1000;
         const hover = rules.hover ? Math.max(0, Math.min(1000, end) - start) / 1000 : 0;
         const distance = Math.min(MAX_FLIGHT - shot.distance, hover * 25 + (elapsed - hover) * shot.speed);
-        shot.angle += (rules.steering || 0) * turn * elapsed;
+        // LiveShotStep reads Lucy's current facing every tick, including
+        // the release tick. A released turn key can still carry angular speed.
         const nextX = shot.x + Math.cos(shot.angle) * distance;
         const nextY = shot.y + Math.sin(shot.angle) * distance * PREVIEW_DEPTH;
         shot.distance += distance;
@@ -311,7 +313,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
             && boxesHit(box, atlas.goblin.body[goblin.facing],
                 shot.x - previousX, shot.y - previousY, nextX - goblin.x, nextY - goblin.y)) {
             hitGoblin(timestamp, shot.damage, shot.angle, shot.hit);
-            addImpact(timestamp, shot.impact);
+            addImpact(timestamp, shot.impact, sheet, shot.impactBlend);
             if (!shot.ghost || rules.armAfterMs) return false;
             shot.landed = true;
         }
@@ -321,7 +323,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
             && nextX > -64 && nextX < width + 64 && nextY > -64 && nextY < height + 64;
     }
 
-    function advanceEffects(timestamp, delta, turn) {
+    function advanceEffects(timestamp, delta, heading) {
         const { x, y } = goblin;
         // Integrate a decaying impulse in world units, keeping the target and
         // its health bar reachable even after repeated hits along an edge.
@@ -331,12 +333,12 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         goblin.vx *= drag;
         goblin.vy *= drag;
         spells.step(timestamp);
-        projectiles = projectiles.filter((shot) => advanceShot(shot, timestamp, delta, turn, x, y));
+        projectiles = projectiles.filter((shot) => advanceShot(shot, timestamp, delta, heading, x, y));
         impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * IMPACT_FRAME_MS);
         damageLabels = damageLabels.filter(({ startedAt }) => timestamp - startedAt < 720);
     }
 
-    function step(timestamp, delta, motion, guarding, turn = 0, defense = {}) {
+    function step(timestamp, delta, motion, guarding, _turn = 0, defense = {}) {
         if (playerHp > 0 && !skills.received("停止回復")) {
             playerHp = Math.min(playerMaxHp, playerHp + delta * (defense.hpRegen ?? 0));
             playerMp = Math.min(playerMaxMp, playerMp + delta * (defense.mpRegen ?? playerMaxMp * 0.035));
@@ -345,7 +347,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
             }
         }
         if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) respawnGoblin();
-        advanceEffects(timestamp, delta, turn);
+        advanceEffects(timestamp, delta, motion.heading);
         if (!goblin.hp || !playerHp || skills.active("隱身斗篷") || skills.active("不能近程攻擊")) {
             inRangeSince = null;
             strikeStartedAt = -Infinity;
@@ -425,20 +427,30 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         return null;
     }
 
-    function drawGround(timestamp, motion, equippedBoots) {
-        if (equippedBoots && timestamp >= nextBootAt) {
-            const facing = directionOf(motion.vx, motion.vy);
-            footsteps.push({ x: motion.x, y: motion.y + 11, at: timestamp, frames: atlas.boots[equippedBoots][facing] });
-            nextBootAt = timestamp + 105;
-        }
-        footsteps = footsteps.filter(({ at, frames }) => timestamp - at < frames.length * 26);
-        for (const step of footsteps) {
-            const elapsed = timestamp - step.at;
-            const frame = step.frames[Math.floor(elapsed / 26)];
-            context.globalAlpha = 0.75 * (1 - elapsed / (step.frames.length * 26));
-            drawFrame(frame, step.x, step.y, Math.min(0.55, 88 / Math.max(frame[2], frame[3])));
-        }
-        context.globalAlpha = 1;
+    function drawGround(timestamp, motion, boots) {
+        if (!boots || !(motion.vx || motion.vy)) return;
+        const { element, level, start } = boots;
+        const facing = directionOf(motion.vx, motion.vy);
+        const original = level === 9;
+        const image = original ? sheet : atlas.bootSheets[element]?.sheet;
+        const frames = original ? atlas.boots[element][facing] : atlas.bootLevels[element][level][facing];
+        if (!image) return;
+        const index = Math.floor((timestamp - start) * SPEED_LINES_FPS / 1000) % frames.length;
+        context.save();
+        context.globalCompositeOperation = "screen";
+        drawFrame(frames[index], motion.x, motion.y, 1, image);
+        context.restore();
+    }
+
+    function drawBootFlash(timestamp, motion, boots) {
+        if (boots?.atSpeed == null) return;
+        const frames = atlas.skills.boots[boots.element];
+        const index = Math.floor((timestamp - boots.atSpeed) / 100);
+        if (!frames[index]) return;
+        context.save();
+        context.globalCompositeOperation = "screen";
+        drawFrame(frames[index], motion.x, motion.y, 1, atlas.skills.sheet);
+        context.restore();
     }
 
     function drawGoblin(timestamp) {
@@ -500,18 +512,19 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         return { x, y };
     }
 
-    function drawEffects(timestamp, motion, guardCharacter, charging) {
+    function drawEffects(timestamp, motion, guardCharacter, charging, boots) {
+        drawBootFlash(timestamp, motion, boots);
         spells.draw(timestamp, motion, charging);
         for (const shot of projectiles) {
             const index = shotFrameIndex(shot, timestamp - shot.createdAt);
             const frame = shot.shot[index];
             context.globalAlpha = shot.ghost ? 0.55 : 1;
-            context.globalCompositeOperation = shot.glow || shot.ghost ? "screen" : "source-over";
+            context.globalCompositeOperation = shot.blend;
             drawFrame(frame, shot.x, shot.y, shot.scale);
         }
         context.globalAlpha = 1;
-        context.globalCompositeOperation = "screen";
         for (const impact of impacts) {
+            context.globalCompositeOperation = impact.blend;
             const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / IMPACT_FRAME_MS)];
             drawFrame(frame, impact.x, impact.y - 8, Math.min(0.7, 104 / Math.max(frame[2], frame[3])), impact.image);
         }

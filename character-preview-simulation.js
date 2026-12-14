@@ -1,5 +1,5 @@
-import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=14";
+import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=8";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=15";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
@@ -32,6 +32,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
     let guardReady;
     let stride;
     let exhausted;
+    let boots;
     let pose;
     const now = () => tick * STEP_MS;
 
@@ -39,6 +40,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         input.clear();
         motion.vx = motion.vy = motion.rotation = 0;
         queued = null;
+        boots = null;
     }
 
     function reset() {
@@ -170,20 +172,37 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         const forward = canMove && (keys.y < 0 || keys.run);
         const reverse = canMove && !forward && time >= guardReady && keys.blockHeld;
         if (!keys.run || battle.playerBp >= build.runDrain) exhausted = false;
-        let running = Boolean(forward && keys.run && !exhausted && !skills.received("不可奔跑"));
-        if (running && !battle.spendResource("bp", build.runDrain * delta)) {
-            exhausted = true;
-            running = false;
-        }
+        const minDrain = build.boots ? Math.min(build.runDrain, fighter.runDrain) : build.runDrain;
+        let running = Boolean(forward && keys.run && !exhausted && !skills.received("不可奔跑")
+            && battle.playerBp >= minDrain * delta);
         const turn = canTurn ? keys.x : 0;
+        if (running) {
+            const active = skills.movement("run") && build.boots;
+            const drain = build.boots && !active ? fighter.runDrain : build.runDrain;
+            if (!battle.spendResource("bp", drain * delta)) {
+                exhausted = true;
+                running = false;
+            } else if (!active) boots = null;
+            else if (!boots || boots.element !== active.element || boots.level !== active.level) {
+                boots = { ...active, start: time, atSpeed: null };
+            }
+        }
         const movement = reverse ? "backoff" : running ? "run" : forward ? "walk" : "idle";
-        battle.skills.movement(action?.kind ?? movement);
-        const speedStats = running && battle.skills.active("加速魔鞋")
-            ? { ...build.motion, runSpeed: build.motion.runSpeed * 3, runAcceleration: build.motion.runAcceleration * 3 }
-            : build.motion;
+        if (!running) {
+            boots = null;
+            skills.movement(action?.kind ?? movement);
+        }
+        let speedStats = build.motion;
+        if (running && build.boots && !boots) {
+            speedStats = { ...speedStats, runSpeed: fighter.runSpeed, runAcceleration: fighter.runAcceleration };
+        }
+        if (running && skills.active("加速魔鞋") && !skills.sealed("boots")) {
+            speedStats = { ...speedStats, runSpeed: speedStats.runSpeed * 3, runAcceleration: speedStats.runAcceleration * 3 };
+        }
         advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running },
             speedStats, bounds, delta);
         const speed = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH);
+        if (boots && speed >= speedStats.runSpeed - 1e-6) boots.atSpeed ??= time;
         if (movement === "idle") stride = 0;
         else stride += delta * manifest.walkFps * speed / (running ? fighter.runSpeed : fighter.walkSpeed);
         pose = samplePose(movement, time);
@@ -194,6 +213,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         });
         if (result === "wounded" || result === "defeated") {
             if (result === "defeated") clear();
+            boots = null;
             queued = null;
             action = { kind: result, start: time, duration: result === "defeated" ? 180 : build.stunMs };
             pose = samplePose("idle", time);
@@ -221,6 +241,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         },
         clear,
         get time() { return now(); },
+        get boots() { return boots; },
         get charging() { return action?.kind === "magic" && !action.fired ? action : null; },
         get castFailed() { return action?.kind === "magic" && action.fired && !action.success; },
         get pose() { return pose; }

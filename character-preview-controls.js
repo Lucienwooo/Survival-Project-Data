@@ -148,8 +148,9 @@ export function bindPreviewTouch(canvas, controls, input, beforeInput) {
 }
 
 const RAD = Math.PI / 180;
-const turnBrake = 800;
-const brake = 270;
+// MatchPlayer deceleration in world units per second squared.
+const groundBrake = 270;
+const airBrake = 84;
 
 export function advancePreviewGuard(motion, heading, previousElapsed, elapsed, duration, bounds) {
     const progress = (time) => 1 - (1 - Math.min(1, Math.max(0, time / duration))) ** 2;
@@ -160,7 +161,7 @@ export function advancePreviewGuard(motion, heading, previousElapsed, elapsed, d
 
 export function advancePreviewMotion(motion, input, stats, bounds, delta) {
     const angularTarget = input.turn * stats.turnRate;
-    const angularStep = delta * (input.turn ? stats.turnAcceleration : turnBrake);
+    const angularStep = delta * (input.turn ? stats.turnAcceleration : stats.flyer ? 720 : 800);
     motion.rotation += Math.max(-angularStep, Math.min(angularStep, angularTarget - motion.rotation));
     motion.heading = (motion.heading + motion.rotation * RAD * delta + 2 * Math.PI) % (2 * Math.PI);
 
@@ -170,13 +171,19 @@ export function advancePreviewMotion(motion, input, stats, bounds, delta) {
     const dx = Math.cos(motion.heading) * speed - motion.vx;
     const dy = Math.sin(motion.heading) * speed - motion.vy / PREVIEW_DEPTH;
     const distance = Math.hypot(dx, dy);
-    const step = (input.throttle ? acceleration : brake) * delta;
-    const fraction = distance > step ? step / distance : 1;
-    motion.vx += dx * fraction;
-    motion.vy += dy * fraction * PREVIEW_DEPTH;
+    // Integrate only until the target speed is reached. Releasing the key
+    // keeps the old travel vector, even while the character continues turning.
+    const easingOff = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH) > Math.abs(speed);
+    const rate = easingOff ? (stats.flyer ? airBrake : groundBrake) : acceleration;
+    const duration = distance ? Math.min(delta, distance / rate) : 0;
+    const fraction = distance ? Math.min(1, rate * delta / distance) : 0;
+    const changeX = dx * fraction;
+    const changeY = dy * fraction * PREVIEW_DEPTH;
+    motion.vx += changeX;
+    motion.vy += changeY;
 
-    const x = motion.x + motion.vx * delta;
-    const y = motion.y + motion.vy * delta;
+    const x = motion.x + motion.vx * delta - changeX * duration * 0.5;
+    const y = motion.y + motion.vy * delta - changeY * duration * 0.5;
     motion.x = Math.min(bounds.maxX, Math.max(bounds.minX, x));
     motion.y = Math.min(bounds.maxY, Math.max(bounds.minY, y));
     if (motion.x !== x) motion.vx = 0;
