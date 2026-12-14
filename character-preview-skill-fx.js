@@ -185,7 +185,7 @@ export function drawSkillEffects(ctx, time, effects, player, goblin, label) {
         ctx.globalAlpha = alpha * Math.min(1, (end - time) / Math.min(160, (end - start) / 3));
         drawEffect(ctx, name, age, actor, player, goblin, lanes[target]++);
         if (age >= 950) continue;
-        const text = label(name) || name;
+        const text = label(name, target) || name;
         const w = Math.min(ctx.measureText(text).width, width - 12, 230);
         // Stack names outside both fighters, their resource bars and floating damage.
         const shift = w / 2 + 56;

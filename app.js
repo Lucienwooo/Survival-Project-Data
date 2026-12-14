@@ -1,11 +1,11 @@
 // 1989/06/04
-import { createKB2Input } from "./character-preview-controls.js?v=6";
-import { createPreviewBattle } from "./character-preview-battle.js?v=12";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=3";
-import { lacksTarget } from "./character-preview-skills.js?v=1";
-import { drawSkillEffects } from "./character-preview-skill-fx.js?v=1";
+import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=7";
+import { createPreviewBattle } from "./character-preview-battle.js?v=13";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=4";
+import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=2";
+import { drawSkillEffects } from "./character-preview-skill-fx.js?v=2";
 import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=15-skills";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=16-receive";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
@@ -1568,13 +1568,13 @@ function previewSkillSource(selection, rate) {
     };
 }
 
-function skillLabel(name) {
-    return lacksTarget(name) ? translate(name) + " · " + translate("無適用目標") : translate(name);
+function skillLabel(name, target) {
+    const unavailable = lacksTarget(name) && !(target === "player" && canReceive(name));
+    return unavailable ? translate(name) + " · " + translate("無適用目標") : translate(name);
 }
 
 // Only applied slots of the primary comparison participate.
-function previewEquipment(character, fighter, number) {
-    const state = comparisonStates[0];
+function previewEquipment(character, fighter, number, state = comparisonStates[0]) {
     const equipped = (slot) => state.equipmentApplied[slot] ? state.slots[slot] : null;
     const weapon = equipped("weapon");
     const armor = equipped("armor");
@@ -1605,19 +1605,19 @@ function previewEquipment(character, fighter, number) {
         const melee = type === "melee";
         const applicable = weapon && (melee ? ["axe", "sword"] : ["bow", "wand"]).includes(weapon.card.art_subtype);
         const modifiers = stats(applicable ? weapon : null);
-        const interval = calculateCharacterAttackInterval(character, type, 0);
+        const interval = calculateCharacterAttackInterval(character, type, state);
         const times = melee ? fighter.meleeFrameMs : fighter.rangedFrameMs;
         const hits = melee ? character.meleeHits || 1 : 1;
         return {
             ...attackTimeline(times, interval / character[type + "Speed"]),
             interval: interval * 1000,
-            damage: calculateGoblinHitDamage(character, 0, type) / hits,
+            damage: calculateGoblinHitDamage(character, state, type) / hits,
             cost: scale(melee ? fighter.meleeCost : fighter.rangedCost, modifiers, "mp_consumption"),
             release: fighter.rangedReleaseFrame,
             projectile: number,
             speedMultiplier: factor(modifiers, "weapon_speed", 0.01),
             hit: {
-                unmitigatedDamage: calculateCharacterDamage(character, type, 0).values[0],
+                unmitigatedDamage: calculateCharacterDamage(character, type, state).values[0],
                 shotSpeed: fighter.rangedSpeed, shotFrameMs: fighter.shotFrameMs,
                 knockback: melee ? fighter.meleeKnockback : fighter.rangedKnockback,
                 knockbackMultiplier: factor(modifiers, "attack_delay")
@@ -1680,6 +1680,26 @@ function previewEquipment(character, fighter, number) {
                 knockbackMultiplier: factor(modifiers, "attack_delay") }
         };
     }
+    if (state === comparisonStates[0]) {
+        // A seal suspends only the matching card. Never write back to the comparison panel.
+        const variants = new Map();
+        const types = [magic, weapon, armor].map((item) => item?.card.art_subtype);
+        build.applicableSeals = new Set(types.map(sealFor).filter(Boolean));
+        build.forSeals = (skills) => {
+            const mask = types.reduce((bits, type, i) => skills.sealed(type) ? bits | (1 << i) : bits, 0);
+            if (!mask) return build;
+            if (!variants.has(mask)) {
+                const equipmentApplied = { ...state.equipmentApplied };
+                if (mask & 1) equipmentApplied.magic = false;
+                if (mask & 2) equipmentApplied.weapon = false;
+                if (mask & 4) equipmentApplied.armor = false;
+                variants.set(mask, previewEquipment(character, fighter, number, { ...state, equipmentApplied }));
+            }
+            return variants.get(mask);
+        };
+        build.incomingNames = [...new Set(Object.values(build.skills)
+            .flatMap((source) => source?.choices.map((choice) => choice.name) ?? []).filter(canReceive))];
+    }
     return build;
 }
 
@@ -1690,6 +1710,10 @@ async function initializeEnhancementCharacterPreview() {
     const roster = document.querySelector("#character-preview-roster");
     const rosterCount = document.querySelector("#character-preview-roster-count");
     const guardButton = document.querySelector("#character-preview-guard");
+    const receiveButton = document.querySelector("#character-preview-receive");
+    const receiveStatus = document.querySelector("#character-preview-receive-status");
+    const touchControls = document.querySelector("#character-preview-touch");
+    let receiveEnabled = false;
     const tierToggle = document.querySelector("#character-preview-tier-toggle");
     const alternateColorToggle = document.querySelector("#character-preview-alternate-toggle");
     if (!panel || !canvas || !status || !roster || !rosterCount || !tierToggle || !alternateColorToggle) {
@@ -1764,10 +1788,29 @@ async function initializeEnhancementCharacterPreview() {
 
     const readLoadout = () => {
         const number = characterNumber(activeSprite);
-        loadout ??= previewEquipment(previewCharacter(), fighters[number], number);
+        if (!loadout) {
+            loadout = previewEquipment(previewCharacter(), fighters[number], number);
+            loadout.receiveEnabled = receiveEnabled;
+        }
         return loadout;
     };
     invalidatePreviewLoadout = () => { loadout = null; };
+
+    let nextReceiveUpdate = 0;
+    const updateReceiveStatus = (time) => {
+        if (!receiveEnabled || time < nextReceiveUpdate) return;
+        nextReceiveUpdate = time + 100;
+        const build = readLoadout();
+        const labels = build.incomingNames.map((name) => {
+            const effect = battle.skills.current(name);
+            const remaining = effect?.received ? " " + Math.ceil((effect.end - time) / 100) / 10 + "s" : "";
+            const mismatch = isSeal(name) && !build.applicableSeals.has(name);
+            return translate(name) + (mismatch ? " (" + translate("未套用對應裝備") + ")" : remaining);
+        });
+        const message = labels.length ? translate("靠近哥布林，未防住時判定") + " · " + labels.join(" / ")
+            : translate("請在第一組裝備選擇可體驗的限制或封鎖技能。");
+        if (receiveStatus.textContent !== message) receiveStatus.textContent = message;
+    };
 
     const clearPressedInputs = () => {
         kb2Input.clear();
@@ -1778,6 +1821,7 @@ async function initializeEnhancementCharacterPreview() {
         if (!battle || !activeSprite) return;
         const number = characterNumber(activeSprite);
         loadout = null;
+        nextReceiveUpdate = 0;
         simulation = createPreviewSimulation({
             battle, atlas, sprite: activeSprite, manifest: spritesManifest, number, fighter: fighters[number],
             character: previewCharacter(), motion, bounds, input: kb2Input, readLoadout
@@ -1833,7 +1877,7 @@ async function initializeEnhancementCharacterPreview() {
         context.imageSmoothingEnabled = false;
         battle.drawBackground();
         const moving = ["walk", "run", "backoff"].includes(kind) && Math.hypot(motion.vx, motion.vy) > 25;
-        battle.drawGround(time, motion, moving ? readLoadout().boots : null);
+        battle.drawGround(time, motion, moving && !battle.skills.sealed("boots") ? readLoadout().boots : null);
         const goblinBehind = battle.y <= motion.y;
         if (goblinBehind) battle.drawGoblin(time);
         if (battle.skills.active("隱身斗篷")) context.globalAlpha = 0.38;
@@ -1845,6 +1889,7 @@ async function initializeEnhancementCharacterPreview() {
         battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1);
         drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel);
         updateStatus(kind, direction);
+        updateReceiveStatus(time);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
 
@@ -1957,6 +2002,17 @@ async function initializeEnhancementCharacterPreview() {
     window.addEventListener("blur", clearPressedInputs);
     document.addEventListener("visibilitychange", syncAnimation);
     canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
+    if (touchControls) bindPreviewTouch(canvas, touchControls, kb2Input, advanceBeforeInput);
+    receiveButton?.addEventListener("click", () => {
+        advanceBeforeInput();
+        receiveEnabled = !receiveEnabled;
+        nextReceiveUpdate = 0;
+        receiveButton.setAttribute("aria-pressed", String(receiveEnabled));
+        receiveStatus.hidden = !receiveEnabled;
+        if (loadout) loadout.receiveEnabled = receiveEnabled;
+        battle?.skills.setReceive(receiveEnabled);
+        canvas.focus({ preventScroll: true });
+    });
     guardButton?.addEventListener("click", () => {
         canvas.focus({ preventScroll: true });
         advanceBeforeInput();
@@ -2626,21 +2682,20 @@ function applyAttackDamageModifier(baseDamage, bonusPercent) {
     return Math.max(0, baseDamage + Math.round(baseDamage * bonusPercent / 100));
 }
 
-function calculateCharacterDamage(character, damageType, comparisonIndex,
-    normalCharacter = comparisonStates[comparisonIndex].normalCharacter) {
+function calculateCharacterDamage(character, damageType, state) {
+    const { normalCharacter } = state;
     const isRange = Boolean(character[`${damageType}Range`]);
     const baseDamages = isRange
         ? character[damageType]
         : [character[damageType][normalCharacter ? 0 : 1]];
     const hits = damageType === "melee" ? character.meleeHits || 1 : 1;
-    const bonusPercent = getAppliedDamageBonusPercent(damageType, comparisonIndex);
+    const bonusPercent = getAppliedDamageBonusPercent(damageType, state);
     const bonuses = baseDamages.map((baseDamage) => Math.round(baseDamage * bonusPercent / 100));
     const values = baseDamages.map((baseDamage) => applyAttackDamageModifier(baseDamage, bonusPercent));
     return { baseDamages, bonuses, hits, values, bonusPercent };
 }
 
-function getAppliedDamageBonusPercent(damageType, comparisonIndex) {
-    const state = comparisonStates[comparisonIndex];
+function getAppliedDamageBonusPercent(damageType, state) {
     let bonusPercent = 0;
     for (const slot of ["weapon", "armor"]) {
         const selection = state.slots[slot];
@@ -2658,8 +2713,7 @@ function getAppliedDamageBonusPercent(damageType, comparisonIndex) {
     return bonusPercent;
 }
 
-function getAppliedCharacterStatBonus(statKey, comparisonIndex, matchesSelection = (slot) => slot !== "magic") {
-    const state = comparisonStates[comparisonIndex];
+function getAppliedCharacterStatBonus(statKey, state, matchesSelection = (slot) => slot !== "magic") {
     let bonusPercent = 0;
     for (const slot of ["magic", "weapon", "armor"]) {
         const selection = state.slots[slot];
@@ -2670,12 +2724,12 @@ function getAppliedCharacterStatBonus(statKey, comparisonIndex, matchesSelection
     return bonusPercent;
 }
 
-function calculateCharacterAttackInterval(character, damageType, comparisonIndex) {
+function calculateCharacterAttackInterval(character, damageType, state) {
     const weaponTypes = damageType === "melee" ? ["axe", "sword"] : ["bow", "wand"];
     const matchesWeapon = (slot, selection) => slot === "weapon" && weaponTypes.includes(selection.card.art_subtype);
-    const attackSpeedBonus = getAppliedCharacterStatBonus("attack_speed", comparisonIndex,
+    const attackSpeedBonus = getAppliedCharacterStatBonus("attack_speed", state,
         (slot, selection) => slot === "armor" || matchesWeapon(slot, selection));
-    const attackTimeBonus = getAppliedCharacterStatBonus("attack_time", comparisonIndex, matchesWeapon);
+    const attackTimeBonus = getAppliedCharacterStatBonus("attack_time", state, matchesWeapon);
     const speedMultiplier = Math.max(0.01, 1 + attackSpeedBonus / 100);
     const timeMultiplier = Math.max(0.01, 1 + attackTimeBonus / 100);
     return character[`${damageType}Speed`] * timeMultiplier / speedMultiplier;
@@ -2789,8 +2843,7 @@ function getCharacterStatMaximums() {
     return characterStatMaximumsCache;
 }
 
-function calculateGoblinHitDamage(character, comparisonIndex, damageType = "melee") {
-    const state = comparisonStates[comparisonIndex];
+function calculateGoblinHitDamage(character, state, damageType = "melee") {
     const characterDamage = character[damageType];
     const baseDamage = damageType === "ranged" && character.rangedRange
         ? Math.min(...characterDamage)
@@ -2799,7 +2852,7 @@ function calculateGoblinHitDamage(character, comparisonIndex, damageType = "mele
         ? ({ 1: 23, 3: 34 }[character.id] ?? null)
         : null;
     const baseGoblinDamage = measuredDamage ?? Math.round(baseDamage * (character.id === 1 ? 0.82 : 0.85));
-    const bonusPercent = getAppliedDamageBonusPercent(damageType, comparisonIndex);
+    const bonusPercent = getAppliedDamageBonusPercent(damageType, state);
     const damage = bonusPercent < 0 ? applyAttackDamageModifier(baseGoblinDamage, bonusPercent)
         : baseGoblinDamage + Math.round(baseDamage * bonusPercent / 100 * 0.835);
     return Math.max(1, damage) * (damageType === "melee" ? character.meleeHits || 1 : 1);
@@ -2847,15 +2900,15 @@ function renderCharacterPanel(comparisonIndex) {
         }
     }
 
-    const meleeInterval = calculateCharacterAttackInterval(character, "melee", comparisonIndex);
-    const rangedInterval = calculateCharacterAttackInterval(character, "ranged", comparisonIndex);
+    const meleeInterval = calculateCharacterAttackInterval(character, "melee", state);
+    const rangedInterval = calculateCharacterAttackInterval(character, "ranged", state);
     const meleeBaseInterval = character.meleeSpeed;
     const rangedBaseInterval = character.rangedSpeed;
     const maxSpeedBase = Math.max(0, character.maxSpeed * 10);
-    const maxSpeed = Math.max(0, character.maxSpeed * (1 + getAppliedCharacterStatBonus("max_speed", comparisonIndex) / 100) * 10);
+    const maxSpeed = Math.max(0, character.maxSpeed * (1 + getAppliedCharacterStatBonus("max_speed", state) / 100) * 10);
     const accelerationBase = Math.max(0, character.acceleration * 10);
-    const acceleration = Math.max(0, character.acceleration * (1 + getAppliedCharacterStatBonus("acceleration", comparisonIndex) / 100) * 10);
-    const magicDamagePercent = getAppliedCharacterStatBonus("attack_damage", comparisonIndex, (slot) => slot === "magic");
+    const acceleration = Math.max(0, character.acceleration * (1 + getAppliedCharacterStatBonus("acceleration", state) / 100) * 10);
+    const magicDamagePercent = getAppliedCharacterStatBonus("attack_damage", state, (slot) => slot === "magic");
     const magicDamageBonus = Math.trunc(MAGIC_DAMAGE_BASE * magicDamagePercent / 100);
     const magicDamage = Math.max(0, MAGIC_DAMAGE_BASE + magicDamageBonus);
     const rows = [
@@ -2894,7 +2947,7 @@ function renderCharacterPanel(comparisonIndex) {
         let meterValue = rowData.value;
         let meterBaseValue = rowData.baseValue ?? rowData.value;
         if (rowData.damageType) {
-            const damage = calculateCharacterDamage(character, rowData.damageType, comparisonIndex);
+            const damage = calculateCharacterDamage(character, rowData.damageType, state);
             const hitLabel = damage.hits > 1 ? ` ×${damage.hits}` : "";
             const formatDamageRange = (values) => values.length > 1 && values[0] !== values[1]
                 ? `${formatCharacterNumber(values[0])}–${formatCharacterNumber(values[1])}`
@@ -2957,7 +3010,7 @@ function renderGoblinSummary(comparisonIndex) {
     modeToggle.textContent = nextDamageType === "ranged" ? "遠程" : "近戰";
     modeToggle.setAttribute("aria-pressed", String(damageType === "ranged"));
     modeToggle.setAttribute("aria-label", `切換為${nextDamageType === "ranged" ? "遠程" : "近戰"}傷害`);
-    const damage = calculateGoblinHitDamage(character, comparisonIndex, damageType);
+    const damage = calculateGoblinHitDamage(character, state, damageType);
     for (const goblinType of ["beginner", "hero"]) {
         const hp = Number(state[`${goblinType}GoblinHp`]) || 0;
         const row = panel.querySelector(`.goblin-hit-row[data-goblin-type="${goblinType}"]`);

@@ -1,5 +1,5 @@
-import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { createPreviewSkills } from "./character-preview-skills.js?v=1";
+import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
+import { createPreviewSkills } from "./character-preview-skills.js?v=2";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
@@ -180,8 +180,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         }
     }
 
-    function updateSkills(timestamp, loadout) {
-        const poison = skills.update(timestamp, loadout);
+    function updateSkills(timestamp, loadout, receiveEnabled) {
+        const poison = skills.update(timestamp, loadout, receiveEnabled);
         if (poison) damageGoblin(timestamp, poison);
     }
 
@@ -323,7 +323,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     function step(timestamp, delta, motion, guarding, turn = 0, defense = {}) {
-        if (playerHp > 0) {
+        if (playerHp > 0 && !skills.received("停止回復")) {
             playerHp = Math.min(playerMaxHp, playerHp + delta * (defense.hpRegen ?? 0));
             playerMp = Math.min(playerMaxMp, playerMp + delta * (defense.mpRegen ?? playerMaxMp * 0.035));
             if (!defense.running) {
@@ -381,6 +381,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
                 projectiles = [];
                 return "defeated";
             }
+            if (damage && !blocked) skills.receive();
             if (reaction.teleport) {
                 const { minX, minY, maxX, maxY } = defense.bounds ??
                     { minX: 12, minY: 12, maxX: width - 12, maxY: height - 12 };

@@ -1,5 +1,5 @@
-import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=12";
+import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=13";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
@@ -123,33 +123,44 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         const delta = STEP_MS / 1000;
         if (action?.kind === "defeated" && time - action.start >= PLAYER_RECOVERY_MS) reset();
         const keys = input.takeFrame();
-        const build = readLoadout();
-        if (battle.playerHp > 0) battle.updateSkills(time, build.skills);
+        const base = readLoadout();
+        if (battle.playerHp > 0) battle.updateSkills(time, base.skills, base.receiveEnabled);
+        const skills = battle.skills;
+        const build = base.receiveEnabled ? base.forSeals(skills) : base;
+        const immobilized = skills.received("禁止移動");
+        const rangedLocked = skills.received("不可遠程攻擊");
+        const canTurn = action?.kind !== "defeated" && action?.kind !== "wounded";
+        if (canTurn && keys.touchHeading != null) {
+            motion.heading = keys.touchHeading;
+            motion.rotation = 0;
+        }
         if (action?.kind === "defense") {
             const elapsed = time - action.start;
-            advancePreviewGuard(motion, action.heading, action.elapsed, elapsed, action.duration, bounds);
+            if (!immobilized) advancePreviewGuard(motion, action.heading, action.elapsed, elapsed, action.duration, bounds);
             action.elapsed = elapsed;
         }
         if (action && action.kind !== "defeated" && time - action.start >= action.duration) action = null;
 
+        if ((queued?.kind === "attackRanged" && rangedLocked) || (queued?.kind === "magic" && !build.magic)) queued = null;
         const requested = keys.buttons & KB2_BUTTON.block ? "defense"
             : keys.buttons & KB2_BUTTON.melee ? "attackMelee"
-            : keys.buttons & KB2_BUTTON.ranged ? "attackRanged"
+            : keys.buttons & KB2_BUTTON.ranged && !rangedLocked ? "attackRanged"
             : keys.buttons & KB2_BUTTON.magic && build.magic ? "magic" : null;
         if (requested && action?.kind !== "defeated") {
             const after = requested === "defense" && action ? action.start + action.duration : time;
             queued = { kind: requested, expires: after + BUFFER_MS };
         }
         if (queued && (time > queued.expires || start(queued.kind, time, build))) queued = null;
-        const forward = !action && (keys.y < 0 || keys.run);
-        const reverse = !action && !forward && time >= guardReady && keys.blockHeld;
+        const canMove = !action && !immobilized;
+        const forward = canMove && (keys.y < 0 || keys.run);
+        const reverse = canMove && !forward && time >= guardReady && keys.blockHeld;
         if (!keys.run || battle.playerBp >= build.runDrain) exhausted = false;
-        let running = Boolean(forward && keys.run && !exhausted);
+        let running = Boolean(forward && keys.run && !exhausted && !skills.received("不可奔跑"));
         if (running && !battle.spendResource("bp", build.runDrain * delta)) {
             exhausted = true;
             running = false;
         }
-        const turn = action?.kind === "defeated" || action?.kind === "wounded" ? 0 : keys.x;
+        const turn = canTurn ? keys.x : 0;
         const movement = reverse ? "backoff" : running ? "run" : forward ? "walk" : "idle";
         battle.skills.movement(action?.kind ?? movement);
         const speedStats = running && battle.skills.active("加速魔鞋")

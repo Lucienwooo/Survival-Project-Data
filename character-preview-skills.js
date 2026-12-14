@@ -2,30 +2,47 @@
 // number of contact boxes in an attack should change the odds.
 const buffs = new Set(["保護膜", "隱身斗篷", "加速魔鞋", "指南針", "惡魔之眼", "吸引之盾"]);
 const projectiles = new Set(["三連射", "幽靈射擊"]);
-const noTarget = new Set(["不可遠程攻擊", "不可發動特殊技能", "不可使用鎧甲卡片",
-    "不可奔跑", "停止回復", "禁止移動", "惡魔之眼"]);
-
-// This opponent has no equipment, ranged attack, regeneration or invisibility.
-// Show the selected effect without inventing an alternative damage bonus.
-export const lacksTarget = (name) => name.startsWith("封鎖") || noTarget.has(name);
+const seals = new Map([
+    ["axe", "封鎖斧"], ["sword", "封鎖劍"], ["bow", "封鎖弓"], ["wand", "封鎖杖"],
+    ["shield", "封鎖盾牌"], ["pendant", "封鎖墜飾"], ["boots", "封鎖鞋"], ["magic", "封鎖魔法"],
+    ["armor", "不可使用鎧甲卡片"]
+]);
+const sealNames = new Set(seals.values());
+export const isSeal = (name) => sealNames.has(name);
+const incoming = new Set([...sealNames, "不可遠程攻擊", "不可發動特殊技能",
+    "不可奔跑", "停止回復", "禁止移動"]);
+export const canReceive = (name) => incoming.has(name);
+export const lacksTarget = (name) => canReceive(name) || name === "惡魔之眼";
+export const sealFor = (type) => seals.get(type);
 
 export function createPreviewSkills(random = Math.random) {
     let sources = {};
+    let receiveEnabled = false;
     let effects = [];
     let lastMovement = null;
     let time = 0;
     const current = (name) => effects.find((effect) => !effect.visualOnly && effect.name === name);
     const active = (name) => Boolean(current(name));
+    const received = (name) => receiveEnabled && current(name)?.received === true;
+    const sealed = (type) => seals.has(type) && received(sealFor(type));
     const valid = (proc) => proc && sources[proc.slot] === proc.source;
 
     function reset() {
         sources = {};
+        receiveEnabled = false;
         effects = [];
         lastMovement = null;
         time = 0;
     }
 
-    function update(timestamp, skills) {
+    function setReceive(enabled) {
+        if (receiveEnabled === enabled) return;
+        receiveEnabled = enabled;
+        effects = effects.filter((effect) => !canReceive(effect.name));
+    }
+
+    function update(timestamp, skills, enabled = false) {
+        setReceive(enabled);
         time = timestamp;
         // Keep pending attacks stable across unrelated redraws of the comparison panel.
         for (const slot of ["magic", "weapon", "armor"]) {
@@ -49,10 +66,11 @@ export function createPreviewSkills(random = Math.random) {
         return damage;
     }
 
-    function roll(slot, eligible) {
+    function roll(slot, eligible, incomingHit = false) {
         const source = sources[slot];
-        if (!source) return null;
-        const pool = source.choices.filter((skill) => eligible(skill.name));
+        if (!source || (!incomingHit && (sealed(source.type) || received("不可發動特殊技能")))) return null;
+        const pool = source.choices.filter(({ name }) =>
+            eligible(name) && (incomingHit || !receiveEnabled || !canReceive(name)));
         if (!pool.length || random() * 100 >= source.activation) return null;
         // One equipment roll per action. Magic has two selectable effects;
         // model their listed chances independently after the shared roll.
@@ -60,16 +78,29 @@ export function createPreviewSkills(random = Math.random) {
         return skill ? { slot, source, skill, secondary } : null;
     }
 
-    function show(proc, target) {
+    function show(proc, target, received = false) {
         const { name, kind, value } = proc.skill;
         const old = current(name);
         // The card lists a per-second poison amount, with no duration. Preview
         // five ticks. Refresh its expiry without postponing the next tick.
         const duration = kind === "poison" ? 5000 : kind === "seconds" ? value * 1000 : 770;
-        const effect = { slot: proc.slot, target, name, value, start: time, end: time + duration };
+        if (received && old?.end >= time + duration) return;
+        const effect = { slot: proc.slot, target, name, value, received, start: time, end: time + duration };
         if (kind === "poison") effect.next = old?.next ?? time + 1000;
         if (old) effects.splice(effects.indexOf(old), 1);
         effects.push(effect);
+    }
+
+    // Mirror selected effects only on a real hit, never once per contact frame.
+    // All three rolls use the unmodified build, even if one seals the next slot.
+    function receive() {
+        if (!receiveEnabled) return;
+        for (const slot of ["magic", "weapon", "armor"]) {
+            const proc = roll(slot, canReceive, true);
+            if (!proc) continue;
+            show(proc, "player", true);
+            if (proc.secondary) show({ ...proc, skill: proc.secondary }, "player", true);
+        }
     }
 
     function movement(kind) {
@@ -105,9 +136,13 @@ export function createPreviewSkills(random = Math.random) {
     function contact(proc) {
         if (!valid(proc) || proc.spent || projectiles.has(proc.skill.name)) return null;
         proc.spent = true;
-        show(proc, "goblin");
-        if (proc.secondary) show({ ...proc, skill: proc.secondary }, "goblin");
-        return proc.skill.name;
+        // Switching modes mid-flight must not erase unrelated effects on the same spell.
+        const [first, second] = [proc.skill, proc.secondary].filter((skill) =>
+            skill && (!receiveEnabled || !canReceive(skill.name)));
+        if (!first) return null;
+        show({ ...proc, skill: first }, "goblin");
+        if (second) show({ ...proc, skill: second }, "goblin");
+        return first.name;
     }
 
     function defend(blocked) {
@@ -135,6 +170,7 @@ export function createPreviewSkills(random = Math.random) {
 
     return {
         reset, update, movement, guard, attack, launch, contact, defend, active, current,
+        setReceive, receive, received, sealed,
         clearTarget(target, showFinalHit = false) {
             // A lethal hit still flashes its skill name. Disable all gameplay effects immediately.
             effects = effects.filter((effect) => {
