@@ -1,11 +1,12 @@
 // 1989/06/04
 import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=7";
-import { createPreviewBattle } from "./character-preview-battle.js?v=13";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=4";
-import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=2";
+import { createPreviewBattle } from "./character-preview-battle.js?v=14";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=5";
+import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=3";
+import { MAGIC_DAMAGE_BASE, previewSpell } from "./character-preview-magic.js?v=1";
 import { drawSkillEffects } from "./character-preview-skill-fx.js?v=2";
 import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=16-receive";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=17-magic";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
@@ -34,7 +35,6 @@ async function fetchWithTimeout(resource, options = {}, timeoutMs = DATA_REQUEST
 const CARD_HKD_PRICE_PER_10K = { water: 35, fire: 35, earth: 20, wind: 15 };
 const DINGDANG_PRICE = 25;
 const DINGDANG_UNIT = 10000000;
-const MAGIC_DAMAGE_BASE = 92;
 const SUPPORT_CONFIG = {
     paypalCheckoutUrl: "https://www.paypal.com/ncp/payment/EZ3B823665D82",
     minimumCents: 99,
@@ -694,6 +694,11 @@ function scaleStatToLevelNine(value, level) {
 
 function getStatsForLevel(card, level) {
     const stats = { ...card.stats };
+    // Fire magic increases casting time, not attack speed.
+    if (Number(card.id) === 1321 && Number.isFinite(stats.attack_speed)) {
+        stats.attack_wait ??= stats.attack_speed;
+        delete stats.attack_speed;
+    }
     if (Number(card.id) === 1224 && Number.isFinite(stats.attack_speed)) {
         stats.acceleration ??= stats.attack_speed;
         delete stats.attack_speed;
@@ -1663,22 +1668,7 @@ function previewEquipment(character, fighter, number, state = comparisonStates[0
         }
     };
     if (magic) {
-        const modifiers = stats(magic);
-        // The catalog has no separate cast timing sheet. Reuse this fighter's
-        // release pose, with the equipped spell's own cost, power and speed.
-        const castSpeed = factor(modifiers, "attack_speed", 0.01);
-        const timing = attackTimeline(fighter.rangedFrameMs, 1 / castSpeed);
-        build.magic = {
-            ...timing,
-            interval: character.rangedSpeed * 1000 * factor(modifiers, "attack_wait") / castSpeed,
-            damage: scale(MAGIC_DAMAGE_BASE, modifiers, "attack_damage"),
-            cost: scale(60, modifiers, "mp_consumption"),
-            release: fighter.rangedReleaseFrame,
-            projectile: ({ 水: 4, 火: 14, 土: 17, 風: 6 })[magic.card.element] ?? 2,
-            speedMultiplier: factor(modifiers, "weapon_speed", 0.01),
-            hit: { magic: true, shotSpeed: 370, shotFrameMs: 45, knockback: 230,
-                knockbackMultiplier: factor(modifiers, "attack_delay") }
-        };
+        build.magic = previewSpell(magic, stats(magic), rates.magic.effective, state.pet?.art === "penguin");
     }
     if (state === comparisonStates[0]) {
         // A seal suspends only the matching card. Never write back to the comparison panel.
@@ -1707,6 +1697,7 @@ async function initializeEnhancementCharacterPreview() {
     const panel = document.querySelector("#enhancement-simulator-panel");
     const canvas = document.querySelector("#enhancement-character-preview");
     const status = document.querySelector("#enhancement-character-preview-status");
+    const areaHint = document.querySelector("#character-preview-area-hint");
     const roster = document.querySelector("#character-preview-roster");
     const rosterCount = document.querySelector("#character-preview-roster-count");
     const guardButton = document.querySelector("#character-preview-guard");
@@ -1778,7 +1769,10 @@ async function initializeEnhancementCharacterPreview() {
         if (!activeSprite) return;
         const labels = { idle: "待機中", walk: "移動中", run: "奔跑中", backoff: "後退中",
                          attackMelee: "近戰", attackRanged: "遠程", magic: "魔法", defense: "防禦", wounded: "受傷", defeated: "倒下" };
-        const note = activeSprite.actions ? "" : "｜動作順序待核對";
+        const fx = atlas.magic[loadout?.magic?.element];
+        if (simulation?.castFailed) labels.magic = "施法失敗";
+        const note = fx?.loading ? "｜魔法素材載入中" : fx?.failed ? "｜魔法素材載入失敗"
+            : activeSprite.actions ? "" : "｜動作順序待核對";
         const nextStatus = `${activeSprite.label}｜${labels[action]}｜朝${directionLabels[direction]}${note}｜HP ${battle.playerHp}/${battle.playerMaxHp}`;
         if (previousStatus !== nextStatus) {
             status.textContent = nextStatus;
@@ -1791,6 +1785,8 @@ async function initializeEnhancementCharacterPreview() {
         if (!loadout) {
             loadout = previewEquipment(previewCharacter(), fighters[number], number);
             loadout.receiveEnabled = receiveEnabled;
+            areaHint.hidden = !loadout.magic?.area;
+            if (loadout.magic) loadMagicSheet(loadout.magic.element);
         }
         return loadout;
     };
@@ -1836,6 +1832,23 @@ async function initializeEnhancementCharacterPreview() {
         url.searchParams.set("v", version);
         image.src = url.href;
     });
+
+    // Decode only the equipped element. Normal play never needs the four magic sheets.
+    const loadMagicSheet = async (element) => {
+        const fx = atlas.magic[element];
+        if (!fx || fx.sheet || fx.loading) return;
+        const slug = { 水: "water", 火: "fire", 土: "earth", 風: "wind" }[element];
+        fx.loading = true;
+        try {
+            fx.sheet = await loadImage("./images/preview-battle/forest-magic-" + slug + ".png", "1");
+            fx.failed = false;
+        } catch (error) {
+            fx.failed = true;
+            console.error(error);
+        } finally {
+            fx.loading = false;
+        }
+    };
 
     const loadSpriteSheet = async (sprite) => {
         const image = await loadImage(sprite.src);
@@ -1886,7 +1899,7 @@ async function initializeEnhancementCharacterPreview() {
         context.globalAlpha = 1;
         if (kind === "attackMelee" || kind === "attackRanged") battle.drawAttackEffect(motion, 1, spriteNumber, frame);
         if (!goblinBehind) battle.drawGoblin(time);
-        battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1);
+        battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1, simulation.charging);
         drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel);
         updateStatus(kind, direction);
         updateReceiveStatus(time);
@@ -1917,9 +1930,10 @@ async function initializeEnhancementCharacterPreview() {
                 loadData(battleAssetPath + ".json?v=7"),
                 loadData("./data/preview-fighters.json?v=1"),
                 loadImage("./images/preview-battle/forest-hud.png", "1"),
-                loadData("./images/preview-battle/forest-hud.json?v=1")
-            ]).then(([sheet, floor, attackSheet, battleData, profiles, hudSheet, hudData]) => {
-                atlas = { ...battleData, hud: { sheet: hudSheet, pointer: hudData.pointer } };
+                loadData("./images/preview-battle/forest-hud.json?v=1"),
+                loadData("./images/preview-battle/forest-magic.json?v=1")
+            ]).then(([sheet, floor, attackSheet, battleData, profiles, hudSheet, hudData, magic]) => {
+                atlas = { ...battleData, magic, hud: { sheet: hudSheet, pointer: hudData.pointer } };
                 fighters = profiles;
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
                 resetPreviewFight();

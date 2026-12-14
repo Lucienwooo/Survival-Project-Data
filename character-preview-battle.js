@@ -1,5 +1,6 @@
 import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
-import { createPreviewSkills } from "./character-preview-skills.js?v=2";
+import { createPreviewSkills } from "./character-preview-skills.js?v=3";
+import { createSpellEffects } from "./character-preview-magic.js?v=1";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
@@ -98,6 +99,10 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     let projectiles = [];
     let impacts = [];
     let footsteps = [];
+    const spells = createSpellEffects({
+        atlas, context, depth: PREVIEW_DEPTH, drawFrame, hitGoblin, goblin,
+        overlaps: (box, x, y) => boxesHit(box, atlas.goblin.body[goblin.facing], x - goblin.x, y - goblin.y)
+    });
 
     function drawFrame(frame, x, y, scale, image = sheet) {
         const [left, top, width, height, anchorX, anchorY] = frame;
@@ -125,6 +130,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
 
     function reset(y, scale, maxHp, resources = {}) {
         skills.reset();
+        spells.reset();
         spawn.y = y;
         spriteScale = scale;
         goblin.maxHp = resources.goblinHp > 0 && Number.isFinite(resources.goblinHp)
@@ -231,6 +237,16 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         if (frames?.length) impacts.push({ startedAt: timestamp, frames, image, x: goblin.x, y: goblin.y });
     }
 
+    function beginCast(spell) {
+        const fx = atlas.magic?.[spell.element];
+        if (playerMp < spell.cost || !fx?.[spell.level] || fx.loading || fx.failed) return null;
+        // MagicChance gates the spell itself, even with no special skill selected.
+        const success = random() * 100 < spell.activation;
+        if (success || !spell.penguin) spendResource("mp", spell.cost);
+        const proc = success ? skills.attack("magic", true) : null;
+        return { ...spell, success, hit: { ...spell.hit, proc } };
+    }
+
     function fire(timestamp, motion, facing, character, scale, damage, speedMultiplier = 1, hit = {}) {
         const skill = skills.launch(hit.proc);
         const offsets = skill === "三連射" ? [0, -Math.PI / 12, Math.PI / 12] : [0];
@@ -241,10 +257,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     function launchShot(timestamp, motion, facing, character, scale, damage, speedMultiplier, hit, offset, ghost) {
-        const rules = hit.magic ? {} : rangedProfile(character);
-        if (hit.magic && (atlas.projectiles[character]?.areaFrames || rangedProfile(character).armAfterMs)) {
-            character = 2;
-        }
+        const rules = rangedProfile(character);
         const profile = atlas.projectiles[character];
         if (!profile) return;
         if (rules.armAfterMs) {
@@ -257,7 +270,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         const spread = profile.areaFrames ? Math.sign(offset) * 36 : 0;
         const x = motion.x - Math.sin(heading) * spread;
         const y = motion.y + Math.cos(heading) * spread * PREVIEW_DEPTH;
-        const speed = (hit.shotSpeed ?? (hit.magic ? 370 : 390)) * speedMultiplier;
+        const speed = (hit.shotSpeed ?? 390) * speedMultiplier;
         projectiles.push({
             ...profile, x, y, angle, distance: 0, createdAt: timestamp, damage,
             rules, scale, speed, hit, ghost, frameMs: hit.shotFrameMs || 45,
@@ -317,6 +330,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         goblin.y = Math.min(height - 35, Math.max(40, y + goblin.vy * (1 - drag) / 9));
         goblin.vx *= drag;
         goblin.vy *= drag;
+        spells.step(timestamp);
         projectiles = projectiles.filter((shot) => advanceShot(shot, timestamp, delta, turn, x, y));
         impacts = impacts.filter(({ startedAt, frames }) => timestamp - startedAt < frames.length * IMPACT_FRAME_MS);
         damageLabels = damageLabels.filter(({ startedAt }) => timestamp - startedAt < 720);
@@ -378,6 +392,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
             showDamage(timestamp, damage, true);
             if (!playerHp) {
                 skills.reset();
+                spells.reset();
                 projectiles = [];
                 return "defeated";
             }
@@ -485,7 +500,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         return { x, y };
     }
 
-    function drawEffects(timestamp, motion, guardCharacter) {
+    function drawEffects(timestamp, motion, guardCharacter, charging) {
+        spells.draw(timestamp, motion, charging);
         for (const shot of projectiles) {
             const index = shotFrameIndex(shot, timestamp - shot.createdAt);
             const frame = shot.shot[index];
@@ -527,6 +543,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     return {
+        beginCast, releaseSpell: spells.release,
         skills, updateSkills, reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
         get x() { return goblin.x; },
         get y() { return goblin.y; },

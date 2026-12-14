@@ -66,12 +66,12 @@ export function createPreviewSkills(random = Math.random) {
         return damage;
     }
 
-    function roll(slot, eligible, incomingHit = false) {
+    function roll(slot, eligible, incomingHit = false, activated = false) {
         const source = sources[slot];
         if (!source || (!incomingHit && (sealed(source.type) || received("不可發動特殊技能")))) return null;
         const pool = source.choices.filter(({ name }) =>
             eligible(name) && (incomingHit || !receiveEnabled || !canReceive(name)));
-        if (!pool.length || random() * 100 >= source.activation) return null;
+        if (!pool.length || (!activated && random() * 100 >= source.activation)) return null;
         // One equipment roll per action. Magic has two selectable effects;
         // model their listed chances independently after the shared roll.
         const [skill, secondary] = pool.filter(() => random() * 100 < source.chance);
@@ -119,12 +119,12 @@ export function createPreviewSkills(random = Math.random) {
         if (proc) show(proc, "player");
     }
 
-    function attack(kind) {
+    function attack(kind, activated = false) {
         const slot = kind === "magic" ? "magic" : "weapon";
         const type = sources[slot]?.type;
         if (kind === "attackMelee" && type !== "axe" && type !== "sword") return null;
         if (kind === "attackRanged" && type !== "bow" && type !== "wand") return null;
-        return roll(slot, (name) => name !== "反彈傷害");
+        return roll(slot, (name) => name !== "反彈傷害", false, activated);
     }
 
     function launch(proc) {

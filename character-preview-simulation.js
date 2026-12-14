@@ -1,9 +1,10 @@
 import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=7";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=13";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=14";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
 const BUFFER_MS = 220;
+const SPELL_LOAD_BUFFER_MS = 1500;
 const facingOf = (heading) => (Math.round(-heading * 4 / Math.PI) + 8) % 8;
 
 // The comparison panel supplies the attack interval. Apply the same speed modifier to
@@ -64,7 +65,16 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             return true;
         }
         const attack = build[kind];
-        if (!attack || time < attackReady || !battle.spendResource("mp", attack.cost)) return false;
+        if (!attack || time < attackReady) return false;
+        if (kind === "magic") {
+            const spell = battle.beginCast(attack);
+            if (!spell) return false;
+            action = { ...spell, kind, start: time, fired: false };
+            motion.vx = motion.vy = motion.rotation = 0;
+            attackReady = time + spell.duration;
+            return true;
+        }
+        if (!battle.spendResource("mp", attack.cost)) return false;
         const momentum = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH) / build.motion.runSpeed;
         const boost = (amount) => kind === "attackMelee" ? Math.trunc(amount * (1 + 0.2 * momentum)) : amount;
         const damage = boost(attack.damage);
@@ -80,7 +90,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         const facing = facingOf(motion.heading);
         const direction = DIRECTIONS[facing];
         const kind = action?.kind ?? movement;
-        const visual = kind === "backoff" ? "walk" : kind === "magic" ? "attackRanged" : kind;
+        const visual = kind === "backoff" ? "walk" : kind;
         const elapsed = action ? time - action.start : 0;
         const frames = sprite.actions?.[visual]?.[direction] ?? manifest.actions[visual]?.[direction];
         let index = 0;
@@ -89,9 +99,9 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             index = action.ends.findIndex((end) => elapsed < end);
             if (index < 0) index = action.ends.length - 1;
             // Melee has two wind-up banks before the four poses listed in the sheet.
-            frame = kind === "attackMelee" && index < 2
-                ? frames[0] - (2 - index) * 8
-                : frames[kind === "attackMelee" ? index - 2 : index];
+            if (kind === "magic") frame = 216 + index * 8 + facing;
+            else if (kind === "attackMelee") frame = index < 2 ? frames[0] - (2 - index) * 8 : frames[index - 2];
+            else frame = frames[index];
         } else if (kind === "wounded" || kind === "defeated") {
             frame = (kind === "wounded" ? 176 : 184) + facing + (elapsed < action.duration / 2 ? 0 : 8);
         } else if (kind === "defense") {
@@ -114,7 +124,8 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             }
         } else if (!action.fired && pose.index >= action.release) {
             action.fired = true;
-            battle.fire(time, motion, pose.facing, action.projectile, 1, action.damage, action.speedMultiplier, action.hit);
+            if (action.kind === "magic") battle.releaseSpell(time, motion, action);
+            else battle.fire(time, motion, pose.facing, action.projectile, 1, action.damage, action.speedMultiplier, action.hit);
         }
     }
 
@@ -127,6 +138,8 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         if (battle.playerHp > 0) battle.updateSkills(time, base.skills, base.receiveEnabled);
         const skills = battle.skills;
         const build = base.receiveEnabled ? base.forSeals(skills) : base;
+        if (action?.kind === "magic" && !action.fired &&
+            (action.element !== build.magic?.element || action.level !== build.magic?.level)) action = null;
         const immobilized = skills.received("禁止移動");
         const rangedLocked = skills.received("不可遠程攻擊");
         const canTurn = action?.kind !== "defeated" && action?.kind !== "wounded";
@@ -141,14 +154,16 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         }
         if (action && action.kind !== "defeated" && time - action.start >= action.duration) action = null;
 
-        if ((queued?.kind === "attackRanged" && rangedLocked) || (queued?.kind === "magic" && !build.magic)) queued = null;
+        if ((queued?.kind === "attackRanged" && rangedLocked) || (queued?.kind === "magic" && queued.spell !== build.magic)) queued = null;
         const requested = keys.buttons & KB2_BUTTON.block ? "defense"
             : keys.buttons & KB2_BUTTON.melee ? "attackMelee"
             : keys.buttons & KB2_BUTTON.ranged && !rangedLocked ? "attackRanged"
             : keys.buttons & KB2_BUTTON.magic && build.magic ? "magic" : null;
         if (requested && action?.kind !== "defeated") {
             const after = requested === "defense" && action ? action.start + action.duration : time;
-            queued = { kind: requested, expires: after + BUFFER_MS };
+            const spell = requested === "magic" ? build.magic : null;
+            const waiting = spell && !action && atlas.magic?.[spell.element]?.loading;
+            queued = { kind: requested, spell, expires: after + (waiting ? SPELL_LOAD_BUFFER_MS : BUFFER_MS) };
         }
         if (queued && (time > queued.expires || start(queued.kind, time, build))) queued = null;
         const canMove = !action && !immobilized;
@@ -206,6 +221,8 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         },
         clear,
         get time() { return now(); },
+        get charging() { return action?.kind === "magic" && !action.fired ? action : null; },
+        get castFailed() { return action?.kind === "magic" && action.fired && !action.success; },
         get pose() { return pose; }
     };
 }

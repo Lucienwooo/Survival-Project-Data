@@ -55,3 +55,4 @@
 - 2026-12-15 [Survival-Project-Data] 森林人物預覽串接裝備發動率、雙欄特殊技能、命中與防禦效果及四語動畫提示 | app.js (previewSkillSource)、character-preview-{skills,skill-fx,simulation,battle}.js、equipment-skills.js、pages.yml
 - 2026-12-15 [Survival-Project-Data] 還原森林人物與哥布林腳下血條、三色資源列及 32 向四光點箭頭，隔離評估 15 項技能 | character-preview-battle.js (drawVitals、drawDirection)、app.js、forest-hud.png/json、pages.yml
 - 2026-12-15 [Survival-Project-Data] 人物預覽新增預設關閉的 14 種受擊限制與裝備封鎖，支援手機多指移動與攻防 | app.js (previewEquipment、updateReceiveStatus)、character-preview-{skills,battle,simulation,controls,skill-fx}.js、index.html、styles.css、localization.js
+- 2026-12-15 [Survival-Project-Data] 人物預覽分離四屬施法與遠程攻擊，還原蓄力、成敗、範圍及飛行命中，校正耗魔與裝備發動判定 | character-preview-magic.js (previewSpell、createSpellEffects)、character-preview-{battle,simulation,skills}.js、app.js、forest-magic.*
