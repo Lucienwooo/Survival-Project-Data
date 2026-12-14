@@ -1,4 +1,5 @@
 import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
+import { createPreviewSkills } from "./character-preview-skills.js?v=1";
 
 const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
@@ -59,7 +60,10 @@ function boxesHit(box, target, x, y, nextX = x, nextY = y) {
 }
 
 function shotFrameIndex(shot, age) {
-    if (shot.shot.length === 16) return (Math.round(-shot.angle * 16 / TAU) + 16) % 16;
+    if (shot.shot.length === 16) {
+        const direction = Math.round(-shot.angle * 16 / TAU);
+        return (direction % 16 + 16) % 16;
+    }
     return Math.floor(age / shot.frameMs) % shot.shot.length;
 }
 
@@ -67,7 +71,8 @@ function directionOf(dx, dy) {
     return (Math.round(-Math.atan2(dy / PREVIEW_DEPTH, dx) / DIRECTION_STEP) + 8) % 8;
 }
 
-export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
+export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, random = Math.random) {
+    const skills = createPreviewSkills(random);
     const { width, height } = context.canvas;
     const spawn = { x: width * 0.72, y: height / 2 };
     const goblin = { ...spawn, vx: 0, vy: 0, facing: 4, maxHp: GOBLIN_MAX_HP, hp: GOBLIN_MAX_HP };
@@ -107,6 +112,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     function respawnGoblin() {
+        skills.clearTarget("goblin");
         Object.assign(goblin, spawn, { facing: 4, hp: goblin.maxHp, vx: 0, vy: 0 });
         inRangeSince = null;
         defeatedAt = strikeStartedAt = stunnedUntil = -Infinity;
@@ -114,6 +120,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     function reset(y, scale, maxHp, resources = {}) {
+        skills.reset();
         spawn.y = y;
         spriteScale = scale;
         goblin.maxHp = resources.goblinHp > 0 && Number.isFinite(resources.goblinHp)
@@ -149,15 +156,35 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         damageLabels.push({ damage, startedAt: timestamp, player, row: 0 });
     }
 
-    function hitGoblin(timestamp, damage, angle, hit) {
+    // Damage from poison and reflection does not trigger a second attack or stun.
+    function damageGoblin(timestamp, damage) {
+        if (!goblin.hp || !damage) return;
         goblin.hp = Math.max(0, goblin.hp - damage);
         showDamage(timestamp, damage, false);
-        if (!goblin.hp) defeatedAt = timestamp;
+        if (!goblin.hp) {
+            defeatedAt = timestamp;
+            strikeStartedAt = -Infinity;
+            skills.clearTarget("goblin", true);
+        }
+    }
+
+    function updateSkills(timestamp, loadout) {
+        const poison = skills.update(timestamp, loadout);
+        if (poison) damageGoblin(timestamp, poison);
+    }
+
+    function hitGoblin(timestamp, damage, angle, hit) {
+        const proc = skills.contact(hit.proc);
+        if (proc === "忽略對方防禦" || skills.active("喪失防禦力")) {
+            damage = Math.max(damage, hit.unmitigatedDamage ?? damage);
+        }
+        damageGoblin(timestamp, damage);
         stunDuration = Math.max(0, 250 * (hit.stunMultiplier ?? 1));
         stunnedUntil = timestamp + stunDuration;
         if (!goblin.hp || !strikeApplied) strikeStartedAt = -Infinity;
         // Negative knockback (Sven's shot) draws the target in.
-        const impulse = (hit.knockback ?? 220) * (hit.knockbackMultiplier ?? 1);
+        const impulse = proc === "擊退" ? MAX_KNOCKBACK
+            : (hit.knockback ?? 220) * (hit.knockbackMultiplier ?? 1);
         const speed = Math.max(-MAX_KNOCKBACK, Math.min(MAX_KNOCKBACK, impulse));
         goblin.vx = Math.cos(angle) * speed;
         goblin.vy = Math.sin(angle) * speed * PREVIEW_DEPTH;
@@ -193,6 +220,15 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     function fire(timestamp, motion, facing, character, scale, damage, speedMultiplier = 1, hit = {}) {
+        const skill = skills.launch(hit.proc);
+        const offsets = skill === "三連射" ? [0, -Math.PI / 12, Math.PI / 12] : [0];
+        for (const offset of offsets) {
+            launchShot(timestamp, motion, facing, character, scale, damage, speedMultiplier, hit,
+                offset, skill === "幽靈射擊");
+        }
+    }
+
+    function launchShot(timestamp, motion, facing, character, scale, damage, speedMultiplier, hit, offset, ghost) {
         const rules = hit.magic ? {} : rangedProfile(character);
         if (hit.magic && (atlas.projectiles[character]?.areaFrames || rangedProfile(character).armAfterMs)) {
             character = 2;
@@ -203,12 +239,16 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
             const traps = projectiles.filter((shot) => shot.rules.armAfterMs);
             if (traps.length >= MAX_TRAPS) projectiles.splice(projectiles.indexOf(traps[0]), 1);
         }
-        const { x, y } = motion;
-        const angle = motion.heading ?? -facing * DIRECTION_STEP;
+        const heading = motion.heading ?? -facing * DIRECTION_STEP;
+        const angle = heading + offset;
+        // Stationary area attacks have no travel, so fan out their origins instead.
+        const spread = profile.areaFrames ? Math.sign(offset) * 36 : 0;
+        const x = motion.x - Math.sin(heading) * spread;
+        const y = motion.y + Math.cos(heading) * spread * PREVIEW_DEPTH;
         const speed = (hit.shotSpeed ?? (hit.magic ? 370 : 390)) * speedMultiplier;
         projectiles.push({
             ...profile, x, y, angle, distance: 0, createdAt: timestamp, damage,
-            rules, scale, speed, hit, frameMs: hit.shotFrameMs || 45,
+            rules, scale, speed, hit, ghost, frameMs: hit.shotFrameMs || 45,
             glow: GLOW_PROJECTILES.has(character),
         });
     }
@@ -242,12 +282,13 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         const nextY = shot.y + Math.sin(shot.angle) * distance * PREVIEW_DEPTH;
         shot.distance += distance;
         const box = shot.boxes ? shot.boxes[index] : DEFAULT_SHOT_BODY;
-        if (goblin.hp && (!rules.armAfterMs || age >= rules.armAfterMs)
+        if (!shot.landed && goblin.hp && (!rules.armAfterMs || age >= rules.armAfterMs)
             && boxesHit(box, atlas.goblin.body[goblin.facing],
                 shot.x - previousX, shot.y - previousY, nextX - goblin.x, nextY - goblin.y)) {
             hitGoblin(timestamp, shot.damage, shot.angle, shot.hit);
             addImpact(timestamp, shot.impact);
-            return false;
+            if (!shot.ghost || rules.armAfterMs) return false;
+            shot.landed = true;
         }
         shot.x = nextX;
         shot.y = nextY;
@@ -279,12 +320,25 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         }
         if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) respawnGoblin();
         advanceEffects(timestamp, delta, turn);
-        if (!goblin.hp || !playerHp || timestamp < stunnedUntil) return null;
+        if (!goblin.hp || !playerHp || skills.active("隱身斗篷") || skills.active("不能近程攻擊")) {
+            inRangeSince = null;
+            strikeStartedAt = -Infinity;
+            return null;
+        }
+        if (timestamp < stunnedUntil) return null;
+        if (skills.active("導致對方攻擊遲鈍") && timestamp - strikeStartedAt < 1150) {
+            strikeStartedAt += delta * 500;
+        }
         const dx = motion.x - goblin.x;
         const dy = motion.y - goblin.y;
         const strikeElapsed = timestamp - strikeStartedAt;
         if (strikeElapsed < 3 * STRIKE_FRAME_MS || strikeElapsed >= 7 * STRIKE_FRAME_MS) {
-            if (dx || dy) goblin.facing = directionOf(dx, dy);
+            if ((dx || dy) && !skills.active("不可旋轉")) {
+                const confusion = skills.current("混亂");
+                const offset = confusion ? 1 + 3 * Math.floor((timestamp - confusion.start) / 220)
+                    : skills.active("反轉") ? 4 : 0;
+                goblin.facing = (directionOf(dx, dy) + offset) % 8;
+            }
         }
         // Frames 3 and 4 share one swing. Keep checking during its contact
         // window but never apply a second hit from the same strike.
@@ -297,9 +351,33 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
             const blocked = guarding && facing >= distance * 0.35;
             if (blocked) guardAt = timestamp;
             const multiplier = blocked ? (defense.blockFactor ?? 0.2) : (defense.damageMultiplier ?? 1);
-            const damage = Math.max(0, Math.trunc(GOBLIN_MELEE_DAMAGE * multiplier));
+            const reaction = skills.defend(blocked);
+            if (skills.active("保護膜")) return null;
+            const returned = GOBLIN_MELEE_DAMAGE * reaction.reflect;
+            if (returned) damageGoblin(timestamp, Math.trunc(returned));
+            const damage = Math.max(0, Math.trunc(Math.trunc(GOBLIN_MELEE_DAMAGE - returned) * multiplier));
+            if (skills.active("吸引之盾")) {
+                const heal = Math.min(Math.trunc(damage / 2), Math.ceil(playerMaxHp - playerHp));
+                playerHp = Math.min(playerMaxHp, playerHp + heal);
+                if (heal) showDamage(timestamp, "+" + heal, true);
+                return null;
+            }
             playerHp = Math.max(0, playerHp - damage);
             showDamage(timestamp, damage, true);
+            if (!playerHp) {
+                skills.reset();
+                projectiles = [];
+                return "defeated";
+            }
+            if (reaction.teleport) {
+                const { minX, minY, maxX, maxY } = defense.bounds ??
+                    { minX: 12, minY: 12, maxX: width - 12, maxY: height - 12 };
+                motion.x = minX + (maxX - minX) * (goblin.x < width / 2 ? 0.8 : 0.2);
+                motion.y = minY + (maxY - minY) * (0.25 + random() * 0.5);
+                motion.vx = motion.vy = 0;
+                return null;
+            }
+            if (!damage || skills.active("不動如山")) return null;
             const angle = distance ? Math.atan2(dy / PREVIEW_DEPTH, dx) : -goblin.facing * DIRECTION_STEP;
             // With a 270 px/s² brake, a normal goblin hit slides about 17 px
             // and a successful guard about 5 px before equipment modifiers.
@@ -308,7 +386,6 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
                 : 96 * (defense.knockbackMultiplier ?? 1));
             motion.vx = Math.cos(angle) * impulse;
             motion.vy = Math.sin(angle) * PREVIEW_DEPTH * impulse;
-            if (!playerHp) return "defeated";
             return blocked ? "defense" : "wounded";
         }
         if (distance > GOBLIN_REACH) inRangeSince = null;
@@ -351,9 +428,11 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
         for (const shot of projectiles) {
             const index = shotFrameIndex(shot, timestamp - shot.createdAt);
             const frame = shot.shot[index];
-            context.globalCompositeOperation = shot.glow ? "screen" : "source-over";
+            context.globalAlpha = shot.ghost ? 0.55 : 1;
+            context.globalCompositeOperation = shot.glow || shot.ghost ? "screen" : "source-over";
             drawFrame(frame, shot.x, shot.y, shot.scale);
         }
+        context.globalAlpha = 1;
         context.globalCompositeOperation = "screen";
         for (const impact of impacts) {
             const frame = impact.frames[Math.floor((timestamp - impact.startedAt) / IMPACT_FRAME_MS)];
@@ -404,7 +483,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
             context.globalAlpha = 1 - age;
             context.lineWidth = 3;
             context.strokeStyle = "#38281c";
-            context.fillStyle = player ? "#f79b92" : "#ffe5a0";
+            context.fillStyle = typeof damage === "string" ? "#90ffae" : player ? "#f79b92" : "#ffe5a0";
             context.strokeText(String(damage), x, y);
             context.fillText(String(damage), x, y);
         }
@@ -412,7 +491,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet) {
     }
 
     return {
-        reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
+        skills, updateSkills, reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
         get x() { return goblin.x; },
         get y() { return goblin.y; },
         get goblinHp() { return goblin.hp; },

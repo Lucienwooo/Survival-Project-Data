@@ -145,8 +145,11 @@ export function skillVariants(families) {
     });
 }
 
+// The catalog describes a range rather than an individual card's rolled probability.
+export const skillChanceLimit = (level) => Math.min(36, Math.max(2, Number(level) * 4));
+
 export function skillVariantLabel({ name, kind, value }, level) {
-    const chance = "(2-" + (level * 4) + "%)";
+    const chance = "(2-" + skillChanceLimit(level) + "%)";
     if (kind === "seconds") return { heading: name, detail: value + "秒" + chance };
     if (kind === "poison") return { heading: name + " 每秒扣", detail: value + chance };
     if (kind === "chance") return { heading: name, detail: chance };

@@ -1,9 +1,11 @@
 // 1989/06/04
 import { createKB2Input, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { createPreviewBattle } from "./character-preview-battle.js?v=10";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=1";
-import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=14-preview";
+import { createPreviewBattle } from "./character-preview-battle.js?v=11";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=2";
+import { lacksTarget } from "./character-preview-skills.js?v=1";
+import { drawSkillEffects } from "./character-preview-skill-fx.js?v=1";
+import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=15-skills";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
@@ -1552,8 +1554,25 @@ function toggleComparePanel() {
     updateComparePanelActions();
 }
 
-// Only applied slots of the primary comparison participate. Chance-based skills
-// are excluded so the same loadout and input produce the same test each time.
+function previewSkillSource(selection, rate) {
+    if (!selection || !rate) return null;
+    const { card, level, isBlack } = selection;
+    const options = getCardSpecialSkillOptions(card);
+    const chosen = getCardSkillSelection(card, options);
+    const choices = ["one", "two"].map((slot) => options[slot].find((v) => v.key === chosen[slot]))
+        .filter((skill) => skill && skill.kind !== "passive" && skill.kind !== "fixed");
+    if (!choices.length) return null;
+    return {
+        key: JSON.stringify([card.id, level, isBlack, chosen.one, chosen.two]),
+        type: card.art_subtype, choices, activation: rate.effective, chance: skillChanceLimit(level)
+    };
+}
+
+function skillLabel(name) {
+    return lacksTarget(name) ? translate(name) + " · " + translate("無適用目標") : translate(name);
+}
+
+// Only applied slots of the primary comparison participate.
 function previewEquipment(character, fighter, number) {
     const state = comparisonStates[0];
     const equipped = (slot) => state.equipmentApplied[slot] ? state.slots[slot] : null;
@@ -1598,6 +1617,7 @@ function previewEquipment(character, fighter, number) {
             projectile: number,
             speedMultiplier: factor(modifiers, "weapon_speed", 0.01),
             hit: {
+                unmitigatedDamage: calculateCharacterDamage(character, type, 0).values[0],
                 shotSpeed: fighter.rangedSpeed, shotFrameMs: fighter.shotFrameMs,
                 knockback: melee ? fighter.meleeKnockback : fighter.rangedKnockback,
                 knockbackMultiplier: factor(modifiers, "attack_delay")
@@ -1609,7 +1629,13 @@ function previewEquipment(character, fighter, number) {
     const wornArmor = armorKind === "armor";
     const raisedShield = armorKind === "shield";
     const mitigation = Math.max(0, 1 - reduction.damage / 100);
+    const rates = comparisonActivation(0);
     const build = {
+        skills: {
+            magic: previewSkillSource(magic, rates.magic),
+            weapon: previewSkillSource(weapon, rates.weapon),
+            armor: previewSkillSource(armor, rates.armor)
+        },
         attackMelee: attack("melee"),
         attackRanged: attack("ranged"),
         motion: {
@@ -1834,12 +1860,15 @@ async function initializeEnhancementCharacterPreview() {
         battle.drawGround(time, motion, moving ? readLoadout().boots : null);
         const goblinBehind = battle.y <= motion.y;
         if (goblinBehind) battle.drawGoblin(time);
+        if (battle.skills.active("隱身斗篷")) context.globalAlpha = 0.38;
         context.drawImage(activeSheet, sourceX, sourceY, width, height,
             Math.round(motion.x - anchorX), Math.round(motion.y - anchorY), width, height);
+        context.globalAlpha = 1;
         if (kind === "attackMelee" || kind === "attackRanged") battle.drawAttackEffect(motion, 1, spriteNumber, frame);
         if (!goblinBehind) battle.drawGoblin(time);
         battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1);
         if (kind !== "defeated") drawDirectionIndicator();
+        drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel);
         updateStatus(kind, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
@@ -2520,11 +2549,17 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
     positionEquipmentPicker(anchor);
 }
 
+function comparisonActivation(comparisonIndex) {
+    const state = comparisonStates[comparisonIndex];
+    return calculateRoomActivation(state.slots, selectedCharacterElement(comparisonIndex), state.pet?.art === "penguin");
+}
+
 function renderCompareActivation(comparisonIndex) {
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     const state = comparisonStates[comparisonIndex];
     if (!panel || !state) return;
-    const rates = calculateRoomActivation(state.slots, selectedCharacterElement(comparisonIndex), state.pet?.art === "penguin");
+    if (comparisonIndex === 0) invalidatePreviewLoadout?.();
+    const rates = comparisonActivation(comparisonIndex);
     for (const slot of Object.keys(ROOM_ACTIVATION)) {
         const cell = panel.querySelector(`#compare-activation-list${comparisonIndex ? "-2" : ""} [data-slot="${slot}"]`);
         const selection = state.slots[slot];
@@ -2549,9 +2584,9 @@ function renderCompareActivation(comparisonIndex) {
 
         const rate = document.createElement("strong");
         rate.className = "activation-rate-value";
-        const { roomRate, withoutPet, petBonus } = rates[slot];
+        const { effective, withoutPet, petBonus } = rates[slot];
         // GMApp shows room values up to 110. This preview shows the effective probability.
-        rate.textContent = `${Math.min(100, roomRate)}%`;
+        rate.textContent = `${effective}%`;
         if (petBonus) {
             const breakdown = document.createElement("span");
             breakdown.className = "activation-pet-breakdown";
@@ -2578,7 +2613,8 @@ function calculateRoomActivation(slots, characterElement, magicPenguin) {
         const characterBonus = selection.card.element === characterElement ? 10 : 0;
         const withoutPet = base + goldBonus + characterBonus + outfitBonus;
         const petBonus = slot === "magic" && magicPenguin ? 10 : 0;
-        return [slot, { roomRate: Math.min(max, withoutPet + petBonus), withoutPet, petBonus }];
+        const roomRate = Math.min(max, withoutPet + petBonus);
+        return [slot, { roomRate, effective: Math.min(100, roomRate), withoutPet, petBonus }];
     }));
 }
 

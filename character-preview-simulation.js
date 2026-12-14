@@ -1,5 +1,5 @@
 import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=10";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=11";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
@@ -59,15 +59,19 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             const duration = build.guardTime;
             guardReady = time + duration + build.guardDelay;
             action = { kind, start: time, duration, heading: motion.heading, elapsed: 0 };
+            battle.skills.guard();
             motion.vx = motion.vy = 0;
             return true;
         }
         const attack = build[kind];
         if (!attack || time < attackReady || !battle.spendResource("mp", attack.cost)) return false;
         const momentum = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH) / build.motion.runSpeed;
-        const damage = kind === "attackMelee" ? Math.trunc(attack.damage * (1 + 0.2 * momentum)) : attack.damage;
+        const boost = (amount) => kind === "attackMelee" ? Math.trunc(amount * (1 + 0.2 * momentum)) : amount;
+        const damage = boost(attack.damage);
+        const hit = { ...attack.hit, proc: battle.skills.attack(kind),
+            unmitigatedDamage: boost(attack.hit.unmitigatedDamage ?? attack.damage) };
         // Snapshot equipment at the start of a swing. Changing gear cannot alter shots already in flight.
-        action = { ...attack, kind, damage, start: time, hits: new Set(), fired: false };
+        action = { ...attack, kind, hit, damage, start: time, hits: new Set(), fired: false };
         attackReady = time + Math.max(attack.interval, attack.duration);
         return true;
     }
@@ -120,6 +124,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         if (action?.kind === "defeated" && time - action.start >= PLAYER_RECOVERY_MS) reset();
         const keys = input.takeFrame();
         const build = readLoadout();
+        if (battle.playerHp > 0) battle.updateSkills(time, build.skills);
         if (action?.kind === "defense") {
             const elapsed = time - action.start;
             advancePreviewGuard(motion, action.heading, action.elapsed, elapsed, action.duration, bounds);
@@ -145,9 +150,13 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             running = false;
         }
         const turn = action?.kind === "defeated" || action?.kind === "wounded" ? 0 : keys.x;
-        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running },
-            build.motion, bounds, delta);
         const movement = reverse ? "backoff" : running ? "run" : forward ? "walk" : "idle";
+        battle.skills.movement(action?.kind ?? movement);
+        const speedStats = running && battle.skills.active("加速魔鞋")
+            ? { ...build.motion, runSpeed: build.motion.runSpeed * 3, runAcceleration: build.motion.runAcceleration * 3 }
+            : build.motion;
+        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running },
+            speedStats, bounds, delta);
         const speed = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH);
         if (movement === "idle") stride = 0;
         else stride += delta * manifest.walkFps * speed / (running ? fighter.runSpeed : fighter.walkSpeed);
@@ -155,7 +164,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         strike(time);
         const body = atlas.bodyBoxes[atlas.playerBodies[number][pose.frame]];
         const result = battle.step(time, delta, motion, action?.kind === "defense", turn, {
-            ...build.defense, body, running
+            ...build.defense, body, running, bounds
         });
         if (result === "wounded" || result === "defeated") {
             if (result === "defeated") clear();
