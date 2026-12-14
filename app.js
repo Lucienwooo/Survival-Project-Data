@@ -1,7 +1,7 @@
 // 1989/06/04
-import { createKB2Input, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { createPreviewBattle } from "./character-preview-battle.js?v=11";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=2";
+import { createKB2Input } from "./character-preview-controls.js?v=6";
+import { createPreviewBattle } from "./character-preview-battle.js?v=12";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=3";
 import { lacksTarget } from "./character-preview-skills.js?v=1";
 import { drawSkillEffects } from "./character-preview-skill-fx.js?v=1";
 import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
@@ -1821,30 +1821,6 @@ async function initializeEnhancementCharacterPreview() {
         );
     };
 
-    const drawDirectionIndicator = () => {
-        const angle = motion.heading;
-        const distance = 34;
-        const x = motion.x + Math.cos(angle) * distance;
-        const y = motion.y + Math.sin(angle) * PREVIEW_DEPTH * distance - 22;
-        const size = 9;
-        context.save();
-        context.translate(Math.round(x), Math.round(y));
-        context.rotate(angle);
-        context.strokeStyle = "#ffd84a";
-        context.fillStyle = "#ffd84a";
-        context.lineWidth = 2;
-        context.lineJoin = "round";
-        context.beginPath();
-        context.moveTo(-size, -4);
-        context.lineTo(0, 0);
-        context.lineTo(-size, 4);
-        context.moveTo(0, -4);
-        context.lineTo(size, 0);
-        context.lineTo(0, 4);
-        context.stroke();
-        context.restore();
-    };
-
     const paused = () => panel.hidden || catalogView.hidden || document.hidden;
     const renderFrame = (timestamp) => {
         animationFrameId = null;
@@ -1867,7 +1843,6 @@ async function initializeEnhancementCharacterPreview() {
         if (kind === "attackMelee" || kind === "attackRanged") battle.drawAttackEffect(motion, 1, spriteNumber, frame);
         if (!goblinBehind) battle.drawGoblin(time);
         battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1);
-        if (kind !== "defeated") drawDirectionIndicator();
         drawSkillEffects(context, time, battle.skills.effects, motion, battle, skillLabel);
         updateStatus(kind, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
@@ -1895,9 +1870,11 @@ async function initializeEnhancementCharacterPreview() {
                 loadImage("./images/preview-battle/machi-forest.webp", "1"),
                 loadImage("./images/preview-battle/forest-attack-effects.webp", "1"),
                 loadData(battleAssetPath + ".json?v=7"),
-                loadData("./data/preview-fighters.json?v=1")
-            ]).then(([sheet, floor, attackSheet, battleData, profiles]) => {
-                atlas = battleData;
+                loadData("./data/preview-fighters.json?v=1"),
+                loadImage("./images/preview-battle/forest-hud.png", "1"),
+                loadData("./images/preview-battle/forest-hud.json?v=1")
+            ]).then(([sheet, floor, attackSheet, battleData, profiles, hudSheet, hudData]) => {
+                atlas = { ...battleData, hud: { sheet: hudSheet, pointer: hudData.pointer } };
                 fighters = profiles;
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
                 resetPreviewFight();

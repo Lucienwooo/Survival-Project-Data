@@ -53,3 +53,4 @@
 - 2026-12-14 [Survival-Project-Data] 四語留言下方預備手動版位與 Google CMP 同意及撤回機制，兩項開關均關閉，更新隱私權說明及發布完整性檢查 | catalog-ads.js (initializeCommentsAd、canRequestAd)、index.html、privacy*.html、generate-language-pages.mjs、styles.css、pages.yml
 - 2026-12-15 [Survival-Project-Data] 圖鑑森林試裝預覽改為固定 60 Hz，校正 24 組角色動作、逐段碰撞、擊退、格擋及裝備消耗與回復 | app.js (previewEquipment)、character-preview-{simulation,controls,battle}.js、preview-fighters.json、forest-battle.json、pages.yml
 - 2026-12-15 [Survival-Project-Data] 森林人物預覽串接裝備發動率、雙欄特殊技能、命中與防禦效果及四語動畫提示 | app.js (previewSkillSource)、character-preview-{skills,skill-fx,simulation,battle}.js、equipment-skills.js、pages.yml
+- 2026-12-15 [Survival-Project-Data] 還原森林人物與哥布林腳下血條、三色資源列及 32 向四光點箭頭，隔離評估 15 項技能 | character-preview-battle.js (drawVitals、drawDirection)、app.js、forest-hud.png/json、pages.yml

@@ -1,5 +1,5 @@
 import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=11";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=12";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];

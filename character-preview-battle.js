@@ -5,6 +5,7 @@ const TAU = 2 * Math.PI;
 const DIRECTION_STEP = TAU / 8;
 const GOBLIN_MAX_HP = 120;
 const GOBLIN_MELEE_DAMAGE = 24;
+const HP_TRAIL_PX_PER_MS = 36 / 1000;
 export const PLAYER_RECOVERY_MS = 2200;
 const GOBLIN_RECOVERY_MS = 1800;
 const STRIKE_FRAME_MS = 82;
@@ -85,6 +86,8 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     let playerBp = 0;
     let playerMaxBp = 1;
     let damageLabels = [];
+    const goblinTrail = { start: 0, width: 0 };
+    const playerTrail = { start: 0, width: 0 };
     let inRangeSince = null;
     let strikeStartedAt = -Infinity;
     let strikeApplied = false;
@@ -112,6 +115,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     function respawnGoblin() {
+        goblinTrail.width = 0;
         skills.clearTarget("goblin");
         Object.assign(goblin, spawn, { facing: 4, hp: goblin.maxHp, vx: 0, vy: 0 });
         inRangeSince = null;
@@ -132,6 +136,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         playerMp = playerMaxMp;
         playerBp = playerMaxBp;
         damageLabels = [];
+        playerTrail.width = 0;
         guardAt = -Infinity;
         nextBootAt = 0;
         projectiles = [];
@@ -149,6 +154,13 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
     }
 
     function showDamage(timestamp, damage, player) {
+        if (typeof damage === "number" && damage > 0) {
+            const trail = player ? playerTrail : goblinTrail;
+            const before = player ? (playerHp + damage) / playerMaxHp : (goblin.hp + damage) / goblin.maxHp;
+            const previous = trail.width - (timestamp - trail.start) * HP_TRAIL_PX_PER_MS;
+            trail.width = Math.min(72, Math.max(previous, before * 72));
+            trail.start = timestamp;
+        }
         // Leave room for the newest label at the point of impact.
         for (const label of damageLabels) {
             if (label.player === player) label.row++;
@@ -424,6 +436,54 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         drawFrame(frame[goblin.facing], goblin.x, goblin.y, spriteScale);
     }
 
+    // The pointer atlas contains a dot followed by 32 indexed directions.
+    // The dots travel on the same screen-space ray as a ranged attack.
+    function drawDirection(motion) {
+        const { sheet, pointer } = atlas.hud;
+        const angle = Math.atan2(Math.sin(motion.heading) * PREVIEW_DEPTH, Math.cos(motion.heading));
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        const frame = pointer[1 + (Math.round(-angle * 32 / TAU) + 32) % 32];
+        // Keep the tip visible near the fixed preview's edges, where a scrolling
+        // match camera would normally keep the player near the centre.
+        const limitX = dx < 0 ? motion.x - 11 : width - 11 - motion.x;
+        const limitY = dy < 0 ? motion.y - 11 : height - 11 - motion.y;
+        const tip = Math.min(96, dx ? limitX / Math.abs(dx) : Infinity, dy ? limitY / Math.abs(dy) : Infinity);
+        const point = (sprite, distance) => drawFrame(sprite, motion.x + dx * distance,
+            motion.y + dy * distance, 1, sheet);
+        context.save();
+        context.globalCompositeOperation = "screen";
+        for (let d = 45; d <= tip - 6; d += 15) point(pointer[0], d);
+        point(frame, tip);
+        context.restore();
+    }
+
+    // forest-hud contains the original gauge backgrounds and strips on row 25.
+    // Adjacent rows overlap by one pixel. Crop the fill without rescaling the ends.
+    function gaugePart(sourceX, x, y, w, h) {
+        if (w > 0) context.drawImage(atlas.hud.sheet, sourceX, 25, w, h, x, y, w, h);
+    }
+
+    function drawVitals(actor, hp, maxHp, isPlayer, timestamp) {
+        const x = Math.max(38, Math.min(width - 38, Math.round(actor.x)));
+        const y = Math.min(height - (isPlayer ? 14 : 6), Math.round(actor.y + 32));
+        const amount = (value, max, span) => Math.min(span, Math.max(0, Math.floor(span * value / max)));
+        const fill = amount(hp, maxHp, 72);
+        // The red segment behind a hit drains away independently of the actual HP.
+        const trail = isPlayer ? playerTrail : goblinTrail;
+        const fading = Math.floor(trail.width - (timestamp - trail.start) * HP_TRAIL_PX_PER_MS);
+        gaugePart(0, x - 38, y, 76, 6);
+        if (fading > fill) gaugePart(492, x - 36, y, fading, 6);
+        gaugePart(hp / maxHp <= 0.3 ? 420 : 76, x - 36, y, fill, 6);
+        if (isPlayer) {
+            gaugePart(148, x - 35, y + 5, 70, 5);
+            gaugePart(218, x - 33, y + 5, amount(playerMp, playerMaxMp, 66), 5);
+            gaugePart(284, x - 35, y + 9, 70, 5);
+            gaugePart(354, x - 33, y + 9, amount(playerBp, playerMaxBp, 66), 5);
+        }
+        return { x, y };
+    }
+
     function drawEffects(timestamp, motion, guardCharacter) {
         for (const shot of projectiles) {
             const index = shotFrameIndex(shot, timestamp - shot.createdAt);
@@ -443,43 +503,18 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         const guardFrame = guardFrames?.[Math.floor((timestamp - guardAt) / 82)];
         if (guardFrame) drawFrame(guardFrame, motion.x, motion.y - 2, spriteScale);
 
-        const barX = Math.round(goblin.x - 24);
-        // The web match anchors the enemy HP bar to the same foot baseline as
-        // the player HUD, rather than to the sprite's head or body bounds.
-        const barY = Math.min(height - 6, Math.round(goblin.y + 27 * spriteScale));
-        if (goblin.hp) {
-            context.fillStyle = "#111613";
-            context.fillRect(barX - 1, barY - 1, 50, 6);
-            context.fillStyle = "#803530";
-            context.fillRect(barX, barY, 48, 4);
-            context.fillStyle = goblin.hp / goblin.maxHp <= 0.3 ? "#f2a23a" : "#75c46b";
-            context.fillRect(barX, barY, Math.ceil(48 * goblin.hp / goblin.maxHp), 4);
-        }
-        const playerBarX = Math.min(context.canvas.width - 51, Math.max(3, Math.round(motion.x - 24)));
-        const playerBarY = Math.min(height - 18, Math.round(motion.y + 27 * spriteScale));
-        const drawResourceBar = (y, ratio, fill, track, width) => {
-            const clamped = Math.max(0, Math.min(1, ratio));
-            context.fillStyle = "#101722";
-            context.fillRect(playerBarX - 1, y - 1, width + 2, 6);
-            context.fillStyle = track;
-            context.fillRect(playerBarX, y, width, 4);
-            const gradient = context.createLinearGradient(playerBarX, y, playerBarX, y + 4);
-            gradient.addColorStop(0, fill);
-            gradient.addColorStop(1, track);
-            context.fillStyle = gradient;
-            context.fillRect(playerBarX, y, Math.ceil(width * clamped), 4);
-        };
-        // Web match HUD colours and stepped widths: HP green, MP pink, BP blue.
-        drawResourceBar(playerBarY, playerHp / playerMaxHp, "#8de36e", "#315f3e", 48);
-        drawResourceBar(playerBarY + 6, playerMp / playerMaxMp, "#ff91c8", "#7b345e", 44);
-        drawResourceBar(playerBarY + 12, playerBp / playerMaxBp, "#68cfff", "#245f8b", 40);
+        const enemyBar = goblin.hp ? drawVitals(goblin, goblin.hp, goblin.maxHp, false, timestamp)
+            : { x: goblin.x, y: goblin.y + 32 };
+        const playerBar = drawVitals(motion, playerHp, playerMaxHp, true, timestamp);
+        if (playerHp) drawDirection(motion);
 
         context.font = "bold 15px sans-serif";
         context.textAlign = "center";
         for (const { damage, startedAt, player, row } of damageLabels) {
             const age = (timestamp - startedAt) / 720;
-            const x = (player ? playerBarX + 24 : goblin.x) + (row % 2 ? 10 : 0);
-            const y = Math.max(13, (player ? playerBarY : barY) - 5 - age * 26 - row * 17);
+            const bar = player ? playerBar : enemyBar;
+            const x = bar.x + (row % 2 ? 10 : 0);
+            const y = Math.max(13, bar.y - 5 - age * 26 - row * 17);
             context.globalAlpha = 1 - age;
             context.lineWidth = 3;
             context.strokeStyle = "#38281c";
