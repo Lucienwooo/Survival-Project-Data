@@ -29,8 +29,8 @@ jobs:
       - name: Prepare Pages artifact
         run: |
           mkdir -p site-artifact/data site-artifact/images
-          cp index.html en.html ko.html ja.html privacy.html privacy-en.html privacy-ja.html privacy-ko.html favicon.ico sitemap.xml app.js catalog-ads.js field-spirit-decoration.js character-preview-battle.js equipment-skills.js character-preview-controls.js localization.js rank-guide.js styles.css site-artifact/
-          cp data/cards.json data/functional-cards.json data/character-preview-sprites.json data/pet-effects.json site-artifact/data/
+          cp index.html en.html ko.html ja.html privacy.html privacy-en.html privacy-ja.html privacy-ko.html favicon.ico sitemap.xml app.js catalog-ads.js field-spirit-decoration.js character-preview-battle.js character-preview-simulation.js equipment-skills.js character-preview-controls.js localization.js rank-guide.js styles.css site-artifact/
+          cp data/cards.json data/functional-cards.json data/character-preview-sprites.json data/preview-fighters.json data/pet-effects.json site-artifact/data/
           cp -r data/languages site-artifact/data/
           rsync -a --exclude='寂寞習近平.jpg' images/ site-artifact/images/
       - name: Verify published catalog files and consent entry points
@@ -42,7 +42,7 @@ jobs:
             fi
           done
           cd site-artifact
-          for entry in app.js catalog-ads.js localization.js styles.css data/cards.json; do
+          for entry in app.js catalog-ads.js localization.js styles.css data/cards.json character-preview-simulation.js data/preview-fighters.json images/preview-battle/forest-battle.json; do
             test -s "$entry"
           done
           for page in index.html en.html ja.html ko.html; do

@@ -1,0 +1,191 @@
+import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=10";
+
+const STEP_MS = 1000 / 60;
+const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
+const BUFFER_MS = 220;
+const facingOf = (heading) => (Math.round(-heading * 4 / Math.PI) + 8) % 8;
+
+// The comparison panel supplies the attack interval. Apply the same speed modifier to
+// each pose, keeping the character's own wind-up, active frames and follow-through.
+export function attackTimeline(times, speedFactor) {
+    let duration = 0;
+    const ends = times.map((ms) => {
+        // Drop fractional milliseconds after applying the modifier, including negative ones.
+        const change = ms * (speedFactor - 1);
+        const adjustment = Math.trunc(change + Math.sign(change) * 1e-8);
+        duration += Math.max(1, ms + adjustment);
+        return duration;
+    });
+    return { ends, duration };
+}
+
+export function createPreviewSimulation({ battle, atlas, sprite, manifest, number, fighter, character,
+    motion, bounds, input, readLoadout }) {
+    let tick = 0;
+    let previous = null;
+    let remainder = 0;
+    let action;
+    let queued;
+    let attackReady;
+    let guardReady;
+    let stride;
+    let exhausted;
+    let pose;
+    const now = () => tick * STEP_MS;
+
+    function clear() {
+        input.clear();
+        motion.vx = motion.vy = motion.rotation = 0;
+        queued = null;
+    }
+
+    function reset() {
+        clear();
+        action = null;
+        attackReady = guardReady = stride = 0;
+        exhausted = false;
+        motion.heading = 0;
+        motion.x = (bounds.minX + bounds.maxX) / 2;
+        motion.y = (bounds.minY + bounds.maxY) / 2;
+        battle.reset(motion.y, 1, character.hp, character);
+        pose = samplePose("idle", 0);
+    }
+
+    function start(kind, time, build) {
+        if (action) return false;
+        if (kind === "defense") {
+            if (time < guardReady) return false;
+            const duration = build.guardTime;
+            guardReady = time + duration + build.guardDelay;
+            action = { kind, start: time, duration, heading: motion.heading, elapsed: 0 };
+            motion.vx = motion.vy = 0;
+            return true;
+        }
+        const attack = build[kind];
+        if (!attack || time < attackReady || !battle.spendResource("mp", attack.cost)) return false;
+        const momentum = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH) / build.motion.runSpeed;
+        const damage = kind === "attackMelee" ? Math.trunc(attack.damage * (1 + 0.2 * momentum)) : attack.damage;
+        // Snapshot equipment at the start of a swing. Changing gear cannot alter shots already in flight.
+        action = { ...attack, kind, damage, start: time, hits: new Set(), fired: false };
+        attackReady = time + Math.max(attack.interval, attack.duration);
+        return true;
+    }
+
+    function samplePose(movement, time) {
+        const facing = facingOf(motion.heading);
+        const direction = DIRECTIONS[facing];
+        const kind = action?.kind ?? movement;
+        const visual = kind === "backoff" ? "walk" : kind === "magic" ? "attackRanged" : kind;
+        const elapsed = action ? time - action.start : 0;
+        const frames = sprite.actions?.[visual]?.[direction] ?? manifest.actions[visual]?.[direction];
+        let index = 0;
+        let frame;
+        if (action?.ends) {
+            index = action.ends.findIndex((end) => elapsed < end);
+            if (index < 0) index = action.ends.length - 1;
+            // Melee has two wind-up banks before the four poses listed in the sheet.
+            frame = kind === "attackMelee" && index < 2
+                ? frames[0] - (2 - index) * 8
+                : frames[kind === "attackMelee" ? index - 2 : index];
+        } else if (kind === "wounded" || kind === "defeated") {
+            frame = (kind === "wounded" ? 176 : 184) + facing + (elapsed < action.duration / 2 ? 0 : 8);
+        } else if (kind === "defense") {
+            frame = frames[elapsed < action.duration / 2 ? 0 : 1];
+        } else {
+            const clock = kind === "idle" ? time * manifest.idleFps / 1000 : stride;
+            const phase = Math.floor(clock) % frames.length;
+            frame = frames[kind === "backoff" ? (frames.length - phase) % frames.length : phase];
+        }
+        return { frame, index, kind, facing, direction };
+    }
+
+    function strike(time) {
+        if (!action?.ends) return;
+        if (action.kind === "attackMelee") {
+            const segment = fighter.meleeHitFrames.findIndex((frames) => frames.includes(pose.index));
+            if (segment >= 0 && !action.hits.has(segment)
+                && battle.melee(time, motion, number, pose.frame, action.damage, action.hit)) {
+                action.hits.add(segment);
+            }
+        } else if (!action.fired && pose.index >= action.release) {
+            action.fired = true;
+            battle.fire(time, motion, pose.facing, action.projectile, 1, action.damage, action.speedMultiplier, action.hit);
+        }
+    }
+
+    function step() {
+        const time = now();
+        const delta = STEP_MS / 1000;
+        if (action?.kind === "defeated" && time - action.start >= PLAYER_RECOVERY_MS) reset();
+        const keys = input.takeFrame();
+        const build = readLoadout();
+        if (action?.kind === "defense") {
+            const elapsed = time - action.start;
+            advancePreviewGuard(motion, action.heading, action.elapsed, elapsed, action.duration, bounds);
+            action.elapsed = elapsed;
+        }
+        if (action && action.kind !== "defeated" && time - action.start >= action.duration) action = null;
+
+        const requested = keys.buttons & KB2_BUTTON.block ? "defense"
+            : keys.buttons & KB2_BUTTON.melee ? "attackMelee"
+            : keys.buttons & KB2_BUTTON.ranged ? "attackRanged"
+            : keys.buttons & KB2_BUTTON.magic && build.magic ? "magic" : null;
+        if (requested && action?.kind !== "defeated") {
+            const after = requested === "defense" && action ? action.start + action.duration : time;
+            queued = { kind: requested, expires: after + BUFFER_MS };
+        }
+        if (queued && (time > queued.expires || start(queued.kind, time, build))) queued = null;
+        const forward = !action && (keys.y < 0 || keys.run);
+        const reverse = !action && !forward && time >= guardReady && keys.blockHeld;
+        if (!keys.run || battle.playerBp >= build.runDrain) exhausted = false;
+        let running = Boolean(forward && keys.run && !exhausted);
+        if (running && !battle.spendResource("bp", build.runDrain * delta)) {
+            exhausted = true;
+            running = false;
+        }
+        const turn = action?.kind === "defeated" || action?.kind === "wounded" ? 0 : keys.x;
+        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running },
+            build.motion, bounds, delta);
+        const movement = reverse ? "backoff" : running ? "run" : forward ? "walk" : "idle";
+        const speed = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH);
+        if (movement === "idle") stride = 0;
+        else stride += delta * manifest.walkFps * speed / (running ? fighter.runSpeed : fighter.walkSpeed);
+        pose = samplePose(movement, time);
+        strike(time);
+        const body = atlas.bodyBoxes[atlas.playerBodies[number][pose.frame]];
+        const result = battle.step(time, delta, motion, action?.kind === "defense", turn, {
+            ...build.defense, body, running
+        });
+        if (result === "wounded" || result === "defeated") {
+            if (result === "defeated") clear();
+            queued = null;
+            action = { kind: result, start: time, duration: result === "defeated" ? 180 : build.stunMs };
+            pose = samplePose("idle", time);
+        }
+    }
+
+    reset();
+    return {
+        advance(timestamp) {
+            if (previous === null) previous = timestamp;
+            // Also called just before input changes. Never backdate a key press into a stalled frame.
+            if (timestamp <= previous) return;
+            remainder += Math.min(timestamp - previous, 1000);
+            previous = timestamp;
+            while (remainder + 1e-7 >= STEP_MS) {
+                remainder -= STEP_MS;
+                tick++;
+                step();
+            }
+        },
+        pause() {
+            previous = null;
+            remainder = 0;
+            clear();
+        },
+        clear,
+        get time() { return now(); },
+        get pose() { return pose; }
+    };
+}

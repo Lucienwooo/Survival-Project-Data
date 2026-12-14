@@ -51,3 +51,4 @@
 - 2026-12-13 [Survival-Project-Data] 修正火劍各級 MP 減耗，寵物圖鑑分為 15 隻原版與 6 隻 XSP，四語驗證 | app.js (loadPetCatalog/createStatItem)、data/cards.json、data/pet-effects.json、data/languages
 - 2026-12-13 [Survival-Project-Data] 資料版本 03 更新三寵能力及持續更新標記，移除伺服器預告並加入發布檢查，修正舊存檔及匯入火劍 MP 減耗 | app.js (correctLegacyFireSword)、pet-effects.json、data/languages、index.html、styles.css、pages.yml
 - 2026-12-14 [Survival-Project-Data] 四語留言下方預備手動版位與 Google CMP 同意及撤回機制，兩項開關均關閉，更新隱私權說明及發布完整性檢查 | catalog-ads.js (initializeCommentsAd、canRequestAd)、index.html、privacy*.html、generate-language-pages.mjs、styles.css、pages.yml
+- 2026-12-15 [Survival-Project-Data] 圖鑑森林試裝預覽改為固定 60 Hz，校正 24 組角色動作、逐段碰撞、擊退、格擋及裝備消耗與回復 | app.js (previewEquipment)、character-preview-{simulation,controls,battle}.js、preview-fighters.json、forest-battle.json、pages.yml

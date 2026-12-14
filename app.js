@@ -1,8 +1,9 @@
 // 1989/06/04
-import { advancePreviewGuard, advancePreviewMotion, createKB2Input, KB2_BUTTON, PREVIEW_DEPTH, previewGuardTiming, previewMeleeMotionMultiplier } from "./character-preview-controls.js?v=5";
-import { createPreviewBattle, rangedReleaseFraction, PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=9";
+import { createKB2Input, PREVIEW_DEPTH } from "./character-preview-controls.js?v=6";
+import { createPreviewBattle } from "./character-preview-battle.js?v=10";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=1";
 import { equipmentSkills, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=5";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=13-pets";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=14-preview";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
@@ -115,6 +116,7 @@ const ROOM_ACTIVATION = {
 };
 const comparisonStates = [createComparisonState()];
 let syncPrimaryPreviewCharacter;
+let invalidatePreviewLoadout;
 const searchInput = document.querySelector("#search-input");
 const elementFilter = document.querySelector("#filter-element");
 const categoryFilter = document.querySelector("#filter-category");
@@ -1550,6 +1552,111 @@ function toggleComparePanel() {
     updateComparePanelActions();
 }
 
+// Only applied slots of the primary comparison participate. Chance-based skills
+// are excluded so the same loadout and input produce the same test each time.
+function previewEquipment(character, fighter, number) {
+    const state = comparisonStates[0];
+    const equipped = (slot) => state.equipmentApplied[slot] ? state.slots[slot] : null;
+    const weapon = equipped("weapon");
+    const armor = equipped("armor");
+    const magic = equipped("magic");
+    const stats = (selection) => selection ? getCardTotalStats(selection).totals : new Map();
+    const protection = stats(armor);
+    const armorKind = armor?.card.art_subtype;
+    const factor = (attributes, key, minimum = 0) => Math.max(minimum, 1 + (attributes.get(key) || 0) / 100);
+    const scale = (base, attributes, key) => Math.max(0, base + Math.trunc(base * (attributes.get(key) || 0) / 100));
+    const reduction = { damage: 0, stun: 0, push: 0 };
+    if (armorKind === "armor" || armorKind === "shield") {
+        const options = getCardSpecialSkillOptions(armor.card);
+        const chosen = getCardSkillSelection(armor.card, options);
+        for (const slot of ["one", "two"]) {
+            const skill = options[slot].find((variant) => variant.key === chosen[slot]);
+            if (skill?.kind !== "passive") continue;
+            const [first, second] = skill.value.map((value) => value * armor.level);
+            if (skill.name === "受到傷害減少") reduction.damage += first;
+            if (skill.name === "受擊硬直縮短") reduction.stun += first;
+            if (skill.name === "受擊反彈幅度減少") reduction.push += first;
+            if (skill.name === "受擊硬直／受擊反彈同時減少") {
+                reduction.stun += first;
+                reduction.push += second;
+            }
+        }
+    }
+    const attack = (type) => {
+        const melee = type === "melee";
+        const applicable = weapon && (melee ? ["axe", "sword"] : ["bow", "wand"]).includes(weapon.card.art_subtype);
+        const modifiers = stats(applicable ? weapon : null);
+        const interval = calculateCharacterAttackInterval(character, type, 0);
+        const times = melee ? fighter.meleeFrameMs : fighter.rangedFrameMs;
+        const hits = melee ? character.meleeHits || 1 : 1;
+        return {
+            ...attackTimeline(times, interval / character[type + "Speed"]),
+            interval: interval * 1000,
+            damage: calculateGoblinHitDamage(character, 0, type) / hits,
+            cost: scale(melee ? fighter.meleeCost : fighter.rangedCost, modifiers, "mp_consumption"),
+            release: fighter.rangedReleaseFrame,
+            projectile: number,
+            speedMultiplier: factor(modifiers, "weapon_speed", 0.01),
+            hit: {
+                shotSpeed: fighter.rangedSpeed, shotFrameMs: fighter.shotFrameMs,
+                knockback: melee ? fighter.meleeKnockback : fighter.rangedKnockback,
+                knockbackMultiplier: factor(modifiers, "attack_delay")
+            }
+        };
+    };
+    const speed = factor(protection, "max_speed");
+    const accel = factor(protection, "acceleration");
+    const wornArmor = armorKind === "armor";
+    const raisedShield = armorKind === "shield";
+    const mitigation = Math.max(0, 1 - reduction.damage / 100);
+    const build = {
+        attackMelee: attack("melee"),
+        attackRanged: attack("ranged"),
+        motion: {
+            walkSpeed: fighter.walkSpeed * speed,
+            runSpeed: Math.max(1, fighter.runSpeed * speed),
+            walkAcceleration: fighter.walkAcceleration * accel,
+            runAcceleration: fighter.runAcceleration * accel,
+            turnRate: fighter.turnRate,
+            turnAcceleration: fighter.turnAcceleration
+        },
+        boots: armorKind === "boots" ? armor.card.element : null,
+        runDrain: fighter.runDrain * factor(protection, "bp_consumption"),
+        guardTime: Math.max(1, scale(fighter.defenseTime, protection, "defense_time")),
+        guardDelay: scale(fighter.defenseDelay, protection, "evasion_time"),
+        stunMs: fighter.hitStunMs * Math.max(0.1, 1 + ((wornArmor ? protection.get("vibration_rate") || 0 : 0) - reduction.stun) / 100),
+        defense: {
+            hpRegen: fighter.hpRegen * factor(protection, "hp_recovery"),
+            mpRegen: fighter.mpRegen * factor(protection, "mp_recovery"),
+            bpRegen: fighter.bpRegen * factor(protection, "bp_recovery"),
+            damageMultiplier: wornArmor ? factor(protection, "attack_damage") * mitigation : 1,
+            blockFactor: fighter.blockFactor * (raisedShield ? mitigation : 1),
+            knockbackMultiplier: fighter.hitSpin * Math.max(0, 1 - reduction.push / 100)
+                * (wornArmor ? factor(protection, "attack_delay") : 1),
+            blockKnockbackMultiplier: raisedShield ? factor(protection, "vibration_rate") : 1
+        }
+    };
+    if (magic) {
+        const modifiers = stats(magic);
+        // The catalog has no separate cast timing sheet. Reuse this fighter's
+        // release pose, with the equipped spell's own cost, power and speed.
+        const castSpeed = factor(modifiers, "attack_speed", 0.01);
+        const timing = attackTimeline(fighter.rangedFrameMs, 1 / castSpeed);
+        build.magic = {
+            ...timing,
+            interval: character.rangedSpeed * 1000 * factor(modifiers, "attack_wait") / castSpeed,
+            damage: scale(MAGIC_DAMAGE_BASE, modifiers, "attack_damage"),
+            cost: scale(60, modifiers, "mp_consumption"),
+            release: fighter.rangedReleaseFrame,
+            projectile: ({ 水: 4, 火: 14, 土: 17, 風: 6 })[magic.card.element] ?? 2,
+            speedMultiplier: factor(modifiers, "weapon_speed", 0.01),
+            hit: { magic: true, shotSpeed: 370, shotFrameMs: 45, knockback: 230,
+                knockbackMultiplier: factor(modifiers, "attack_delay") }
+        };
+    }
+    return build;
+}
+
 async function initializeEnhancementCharacterPreview() {
     const panel = document.querySelector("#enhancement-simulator-panel");
     const canvas = document.querySelector("#enhancement-character-preview");
@@ -1581,14 +1688,12 @@ async function initializeEnhancementCharacterPreview() {
         down: "下",
         downRight: "右下"
     };
-    const directionOrder = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
-    const facingStep = 2 * Math.PI / directionOrder.length;
-    const attackBufferMs = 220;
     const battleAssetPath = "./images/preview-battle/forest-battle";
     const kb2Input = createKB2Input();
     const thumbnailButtons = new Map();
     const characterNumber = (sprite) => Number(/^character(\d+)/.exec(sprite?.id || "")?.[1]);
     const assetVersion = "71";
+    const bounds = { minX: 12, maxX: canvas.width - 12, minY: 12, maxY: canvas.height - 12 };
     let sprites = [];
     let baseSprites = [];
     let spritesById = new Map();
@@ -1598,27 +1703,14 @@ async function initializeEnhancementCharacterPreview() {
     let selectedBaseSprite = null;
     let alternateColorEnabled = false;
     let premiumRoster = true;
-    let activeScale = 1;
-    let movementBounds;
-    let previewAction = "idle";
-    let previewActionStartedAt = 0;
-    let previewActionDuration = 0;
-    let attackReadyAt = 0;
-    let guardReadyAt = 0;
-    let guardHeading = 0;
-    let guardElapsed = 0;
-    let attackReleaseAt = Infinity;
-    let attackFrames = [];
-    let attackDamage = 0;
-    let meleeLanded = false;
-    let queuedAction = null;
-    let guardRequested = false;
-    let shotSpeedMultiplier = 1;
     let battle = null;
     let battleLoading = false;
-    const motion = { x: 0, y: 0, vx: 0, vy: 0, heading: 0 };
+    let fighters;
+    let atlas;
+    let simulation;
+    let loadout;
+    const motion = {};
     let animationFrameId = null;
-    let previousTimestamp = 0;
     let selectionRequest = 0;
 
     const toggleButton = document.querySelector("#toggle-enhancement-simulator");
@@ -1635,7 +1727,7 @@ async function initializeEnhancementCharacterPreview() {
     const updateStatus = (action, direction) => {
         if (!activeSprite) return;
         const labels = { idle: "待機中", walk: "移動中", run: "奔跑中", backoff: "後退中",
-                         attackMelee: "近戰", attackRanged: "遠程", defense: "防禦", wounded: "受傷", defeated: "倒下" };
+                         attackMelee: "近戰", attackRanged: "遠程", magic: "魔法", defense: "防禦", wounded: "受傷", defeated: "倒下" };
         const note = activeSprite.actions ? "" : "｜動作順序待核對";
         const nextStatus = `${activeSprite.label}｜${labels[action]}｜朝${directionLabels[direction]}${note}｜HP ${battle.playerHp}/${battle.playerMaxHp}`;
         if (previousStatus !== nextStatus) {
@@ -1644,25 +1736,26 @@ async function initializeEnhancementCharacterPreview() {
         }
     };
 
+    const readLoadout = () => {
+        const number = characterNumber(activeSprite);
+        loadout ??= previewEquipment(previewCharacter(), fighters[number], number);
+        return loadout;
+    };
+    invalidatePreviewLoadout = () => { loadout = null; };
+
     const clearPressedInputs = () => {
         kb2Input.clear();
-        guardRequested = false;
-        motion.vx = 0;
-        motion.vy = 0;
-        queuedAction = null;
+        simulation?.clear();
     };
 
     const resetPreviewFight = () => {
-        clearPressedInputs();
-        previewAction = "idle";
-        attackReadyAt = 0;
-        guardReadyAt = 0;
-        attackReleaseAt = Infinity;
-        motion.heading = 0;
-        motion.x = canvas.width / 2;
-        motion.y = canvas.height / 2;
-        const character = previewCharacter();
-        battle?.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
+        if (!battle || !activeSprite) return;
+        const number = characterNumber(activeSprite);
+        loadout = null;
+        simulation = createPreviewSimulation({
+            battle, atlas, sprite: activeSprite, manifest: spritesManifest, number, fighter: fighters[number],
+            character: previewCharacter(), motion, bounds, input: kb2Input, readLoadout
+        });
     };
 
     const loadImage = (source, version = assetVersion) => new Promise((resolve, reject) => {
@@ -1702,173 +1795,60 @@ async function initializeEnhancementCharacterPreview() {
         );
     };
 
-    const directionIndex = () => (
-        (Math.round(-motion.heading / facingStep) + directionOrder.length) % directionOrder.length
-    );
-
     const drawDirectionIndicator = () => {
-        if (!activeSprite || previewAction === "defeated") return;
         const angle = motion.heading;
-        const distance = Math.max(28, 34 * activeScale);
+        const distance = 34;
         const x = motion.x + Math.cos(angle) * distance;
-        const y = motion.y + Math.sin(angle) * PREVIEW_DEPTH * distance - 22 * activeScale;
-        const size = Math.max(7, 9 * activeScale);
+        const y = motion.y + Math.sin(angle) * PREVIEW_DEPTH * distance - 22;
+        const size = 9;
         context.save();
         context.translate(Math.round(x), Math.round(y));
         context.rotate(angle);
         context.strokeStyle = "#ffd84a";
         context.fillStyle = "#ffd84a";
-        context.lineWidth = Math.max(2, Math.round(activeScale));
+        context.lineWidth = 2;
         context.lineJoin = "round";
         context.beginPath();
-        context.moveTo(-size, -4 * activeScale);
+        context.moveTo(-size, -4);
         context.lineTo(0, 0);
-        context.lineTo(-size, 4 * activeScale);
-        context.moveTo(0, -4 * activeScale);
+        context.lineTo(-size, 4);
+        context.moveTo(0, -4);
         context.lineTo(size, 0);
-        context.lineTo(0, 4 * activeScale);
+        context.lineTo(0, 4);
         context.stroke();
         context.restore();
     };
 
+    const paused = () => panel.hidden || catalogView.hidden || document.hidden;
     const renderFrame = (timestamp) => {
         animationFrameId = null;
-        if (panel.hidden || !activeSprite || !activeSheet || !battle) return;
-
-        const delta = previousTimestamp ? Math.min((timestamp - previousTimestamp) / 1000, 0.05) : 0;
-        previousTimestamp = timestamp;
-        if (previewAction === "defeated" && timestamp - previewActionStartedAt >= PLAYER_RECOVERY_MS) {
-            resetPreviewFight();
-        }
-        const input = kb2Input.takeFrame();
-        const character = previewCharacter();
-
+        if (paused() || !activeSprite || !activeSheet || !simulation) return;
+        simulation.advance(timestamp);
+        const time = simulation.time;
+        const { frame, kind, direction } = simulation.pose;
         const spriteNumber = characterNumber(activeSprite);
-        if (timestamp >= attackReleaseAt) {
-            battle.fire(timestamp, motion, directionIndex(), spriteNumber, activeScale, attackDamage, shotSpeedMultiplier);
-            attackReleaseAt = Infinity;
-        }
-        if (previewAction === "defense") {
-            const elapsed = timestamp - previewActionStartedAt;
-            advancePreviewGuard(motion, guardHeading, guardElapsed, elapsed, previewActionDuration, activeScale, movementBounds);
-            guardElapsed = elapsed;
-        }
-        if (previewAction !== "idle" && previewAction !== "defeated" && timestamp >= previewActionStartedAt + previewActionDuration) {
-            previewAction = "idle";
-        }
-        if (guardRequested || (input.buttons & KB2_BUTTON.block)) {
-            guardRequested = false;
-            queuedAction = { kind: "defense", expires: Math.max(timestamp, previewActionStartedAt + previewActionDuration) + attackBufferMs };
-        } else if (input.buttons & (KB2_BUTTON.melee | KB2_BUTTON.ranged)) {
-            queuedAction = {
-                kind: input.buttons & KB2_BUTTON.melee ? "attackMelee" : "attackRanged",
-                expires: timestamp + attackBufferMs
-            };
-        }
-        if (queuedAction && timestamp > queuedAction.expires) queuedAction = null;
-        if (queuedAction && startAction(queuedAction.kind, timestamp)) queuedAction = null;
-
-        const guarding = previewAction === "defense";
-        const attacking = previewAction === "attackMelee" || previewAction === "attackRanged";
-        const movementLocked = guarding || attacking || previewAction === "wounded" || previewAction === "defeated";
-        const forward = !movementLocked && (input.y < 0 || input.run);
-        const reverse = !movementLocked && !forward && timestamp >= guardReadyAt && input.blockHeld;
-        const running = forward && Boolean(input.run);
-        const moving = forward || reverse;
-        const multiplier = (stat) => Math.max(0.2, 1 + getAppliedCharacterStatBonus(stat, 0) / 100);
-        const turn = previewAction === "defeated" ? 0 : input.x;
-        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running }, {
-            speed: character.maxSpeed,
-            speedMultiplier: moving ? multiplier("max_speed") : 1,
-            acceleration: character.acceleration,
-            accelerationMultiplier: moving ? multiplier("acceleration") : 1,
-            turn: character.turnSpeed * (turn ? multiplier("turn_speed") : 1)
-        }, movementBounds, delta);
-
-        const strikeResult = battle.step(timestamp, delta, motion, guarding, input.x);
-        if (strikeResult === "defeated") {
-            clearPressedInputs();
-            previewAction = "defeated";
-            previewActionStartedAt = timestamp;
-            previewActionDuration = 180;
-            attackReleaseAt = Infinity;
-        } else if (strikeResult === "wounded") {
-            previewAction = "wounded";
-            previewActionStartedAt = timestamp;
-            previewActionDuration = 310;
-            attackReleaseAt = Infinity;
-            queuedAction = null;
-            const away = Math.atan2((motion.y - battle.y) / PREVIEW_DEPTH, motion.x - canvas.width * 0.72);
-            motion.vx = Math.cos(away) * 68;
-            motion.vy = Math.sin(away) * PREVIEW_DEPTH * 68;
-        }
-
-        const direction = directionOrder[directionIndex()];
-        const movementAction = reverse ? "backoff" : running ? "run" : "walk";
-        const actionName = moving && previewAction === "idle" ? movementAction : previewAction;
-        const visualAction = actionName === "backoff" ? "walk" : actionName;
-        let actionFrames = activeSprite.actions?.[visualAction]?.[direction]
-            || spritesManifest.actions[visualAction]?.[direction]
-            || activeSprite.actions?.idle?.[direction]
-            || spritesManifest.actions.idle[direction];
-        const playingAttack = actionName === "attackMelee" || actionName === "attackRanged";
-        if (playingAttack) {
-            // Resolve attack poses from the live heading every frame. The web
-            // client changes the attack bank when the player turns mid-swing.
-            const attackPoses = activeSprite.actions?.[actionName]?.[direction]
-                || spritesManifest.actions[actionName]?.[direction];
-            actionFrames = attackPoses?.length
-                ? actionName === "attackMelee" ? [attackPoses[0] - 16, attackPoses[0] - 8, ...attackPoses] : attackPoses
-                : attackFrames;
-        }
-        if (actionName === "wounded") actionFrames = [176 + directionIndex(), 184 + directionIndex()];
-        if (actionName === "defeated") actionFrames = [184 + directionIndex(), 192 + directionIndex()];
-        const frameRate = actionName === "idle" ? spritesManifest.idleFps : spritesManifest.walkFps;
-        const elapsed = timestamp - previewActionStartedAt;
-        const animationIndex = actionName === previewAction && previewAction !== "idle"
-                ? Math.min(actionFrames.length - 1, Math.floor(elapsed / previewActionDuration * actionFrames.length))
-                : Math.floor(timestamp * frameRate / 1000) % actionFrames.length;
-        const frameIndex = actionFrames[animationIndex];
-        if (actionName === "attackMelee" && !meleeLanded) {
-            meleeLanded = battle.melee(timestamp, motion, spriteNumber, frameIndex, attackDamage);
-        }
-        const [sourceX, sourceY, sourceWidth, sourceHeight, anchorX, anchorY] =
-            activeSprite.frames[frameIndex];
-
+        const [sourceX, sourceY, width, height, anchorX, anchorY] = activeSprite.frames[frame];
         context.imageSmoothingEnabled = false;
         battle.drawBackground();
-        const loadout = comparisonStates[0];
-        const boots = loadout.equipmentApplied.armor && loadout.slots.armor?.card;
-        const bootElement = boots && boots.art_subtype === "boots" && moving
-            && Math.hypot(motion.vx, motion.vy) > 25 ? boots.element : null;
-        battle.drawGround(timestamp, motion, bootElement);
+        const moving = ["walk", "run", "backoff"].includes(kind) && Math.hypot(motion.vx, motion.vy) > 25;
+        battle.drawGround(time, motion, moving ? readLoadout().boots : null);
         const goblinBehind = battle.y <= motion.y;
-        if (goblinBehind) battle.drawGoblin(timestamp);
-        context.drawImage(
-            activeSheet,
-            sourceX,
-            sourceY,
-            sourceWidth,
-            sourceHeight,
-            Math.round(motion.x - anchorX * activeScale),
-            Math.round(motion.y - anchorY * activeScale),
-            Math.round(sourceWidth * activeScale),
-            Math.round(sourceHeight * activeScale)
-        );
-        if (playingAttack) battle.drawAttackEffect(motion, activeScale, spriteNumber, frameIndex);
-        if (!goblinBehind) battle.drawGoblin(timestamp);
-        battle.drawEffects(timestamp, motion, ((spriteNumber - 1) % characters.length) + 1);
-        drawDirectionIndicator();
-        updateStatus(actionName, direction);
+        if (goblinBehind) battle.drawGoblin(time);
+        context.drawImage(activeSheet, sourceX, sourceY, width, height,
+            Math.round(motion.x - anchorX), Math.round(motion.y - anchorY), width, height);
+        if (kind === "attackMelee" || kind === "attackRanged") battle.drawAttackEffect(motion, 1, spriteNumber, frame);
+        if (!goblinBehind) battle.drawGoblin(time);
+        battle.drawEffects(time, motion, ((spriteNumber - 1) % characters.length) + 1);
+        if (kind !== "defeated") drawDirectionIndicator();
+        updateStatus(kind, direction);
         animationFrameId = requestAnimationFrame(renderFrame);
     };
 
     const syncAnimation = () => {
-        if (panel.hidden) {
+        if (paused()) {
             if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
             animationFrameId = null;
-            previousTimestamp = 0;
-            clearPressedInputs();
+            simulation?.pause();
             return;
         }
         if (!activeSheet || animationFrameId !== null) return;
@@ -1876,19 +1856,22 @@ async function initializeEnhancementCharacterPreview() {
             if (battleLoading) return;
             battleLoading = true;
             status.textContent = "正在讀取森林戰鬥素材";
-            const manifest = new URL(battleAssetPath + ".json?v=6", import.meta.url);
+            const loadData = async (path) => {
+                const response = await fetchWithTimeout(new URL(path, import.meta.url));
+                if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
+                return response.json();
+            };
             Promise.all([
                 loadImage(battleAssetPath + ".webp", "2"),
                 loadImage("./images/preview-battle/machi-forest.webp", "1"),
                 loadImage("./images/preview-battle/forest-attack-effects.webp", "1"),
-                fetchWithTimeout(manifest).then((response) => {
-                    if (!response.ok) throw new Error("Preview battle assets could not be loaded.");
-                    return response.json();
-                })
-            ]).then(([sheet, floor, attackSheet, atlas]) => {
+                loadData(battleAssetPath + ".json?v=7"),
+                loadData("./data/preview-fighters.json?v=1")
+            ]).then(([sheet, floor, attackSheet, battleData, profiles]) => {
+                atlas = battleData;
+                fighters = profiles;
                 battle = createPreviewBattle(context, sheet, atlas, floor, attackSheet);
-                const character = previewCharacter();
-                battle.reset(motion.y, activeScale, character.hp, { mp: character.mp, bp: character.bp });
+                resetPreviewFight();
                 syncAnimation();
             }).catch((error) => {
                 status.textContent = "森林戰鬥素材載入失敗";
@@ -1896,7 +1879,6 @@ async function initializeEnhancementCharacterPreview() {
             }).finally(() => { battleLoading = false; });
             return;
         }
-        previousTimestamp = 0;
         animationFrameId = requestAnimationFrame(renderFrame);
     };
 
@@ -1908,6 +1890,7 @@ async function initializeEnhancementCharacterPreview() {
             option.setAttribute("aria-pressed", String(option === button));
         });
         activeSprite = null;
+        simulation = null;
         activeSheet = null;
         context.clearRect(0, 0, canvas.width, canvas.height);
         status.textContent = `讀取${sprite.label}圖集中...`;
@@ -1916,13 +1899,6 @@ async function initializeEnhancementCharacterPreview() {
             if (requestId !== selectionRequest) return;
             activeSprite = sprite;
             activeSheet = sheet;
-            const left = Math.max(...sprite.frames.map((frame) => frame[4]));
-            const right = Math.max(...sprite.frames.map((frame) => frame[2] - frame[4]));
-            const top = Math.max(...sprite.frames.map((frame) => frame[5]));
-            const bottom = Math.max(...sprite.frames.map((frame) => frame[3] - frame[5]));
-            activeScale = Math.min(1.7, canvas.height * 0.62 / (top + bottom), canvas.width * 0.5 / (left + right));
-            const edge = 12;
-            movementBounds = { minX: edge, maxX: canvas.width - edge, minY: edge, maxY: canvas.height - edge };
             resetPreviewFight();
             syncAnimation();
         } catch (error) {
@@ -1957,65 +1933,33 @@ async function initializeEnhancementCharacterPreview() {
         canvas.focus({ preventScroll: true });
     });
 
-    const startAction = (action, timestamp) => {
-        if (previewAction !== "idle") return false;
-        const guarding = action === "defense";
-        const direction = directionOrder[directionIndex()];
-        const poses = activeSprite.actions?.[action]?.[direction];
-        if (guarding && timestamp < guardReadyAt) return false;
-        if (!guarding && (!poses || timestamp < attackReadyAt)) return false;
-        const resourceType = guarding || action === "attackMelee" ? "bp" : "mp";
-        if (!battle?.spendResource(resourceType, guarding ? 4 : 8)) return false;
-        previewAction = action;
-        previewActionStartedAt = timestamp;
-        if (guarding) {
-            const { duration, recovery } = previewGuardTiming(characterNumber(activeSprite), getAppliedCharacterStatBonus("defense_time", 0));
-            previewActionDuration = duration;
-            guardReadyAt = timestamp + duration + recovery;
-            guardHeading = motion.heading;
-            guardElapsed = 0;
-            motion.vx = motion.vy = 0;
-            return true;
-        }
-        const melee = action === "attackMelee";
-        const type = melee ? "melee" : "ranged";
-        const interval = calculateCharacterAttackInterval(previewCharacter(), type, 0) * 1000;
-        // Two atlas banks immediately before the melee strike contain its windup poses.
-        attackFrames = melee ? [poses[0] - 16, poses[0] - 8, ...poses] : poses;
-        previewActionDuration = Math.min(melee ? 760 : 660,
-            Math.max(melee ? 360 : 320, interval * (melee ? 0.45 : 0.36)));
-        const character = previewCharacter();
-        const damage = calculateGoblinHitDamage(character, 0, type);
-        const movementBonus = melee ? previewMeleeMotionMultiplier(motion, character.maxSpeed) : 1;
-        attackDamage = Math.trunc(damage * movementBonus);
-        if (!melee) {
-            const weaponSpeed = getAppliedCharacterStatBonus("weapon_speed", 0, isRangedWeapon);
-            shotSpeedMultiplier = Math.max(0.01, 1 + weaponSpeed / 100);
-        }
-        meleeLanded = false;
-        attackReleaseAt = melee ? Infinity : timestamp + previewActionDuration * rangedReleaseFraction(characterNumber(activeSprite), attackFrames.length);
-        attackReadyAt = timestamp + Math.max(interval, previewActionDuration);
-        return true;
+    const advanceBeforeInput = () => {
+        if (!paused()) simulation?.advance(performance.now());
     };
-
     document.addEventListener("keydown", (event) => {
-        if (!panel.hidden && document.activeElement === canvas && kb2Input.keyDown(event.code)) {
-            event.preventDefault();
-        }
+        if (paused() || document.activeElement !== canvas || !simulation
+            || event.ctrlKey || event.metaKey || event.altKey) return;
+        advanceBeforeInput();
+        if (kb2Input.keyDown(event.code)) event.preventDefault();
     });
     document.addEventListener("keyup", (event) => {
+        if (document.activeElement !== canvas) return;
+        advanceBeforeInput();
         if (kb2Input.keyUp(event.code)) event.preventDefault();
     });
     canvas.addEventListener("blur", clearPressedInputs);
     window.addEventListener("blur", clearPressedInputs);
-
+    document.addEventListener("visibilitychange", syncAnimation);
     canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
     guardButton?.addEventListener("click", () => {
         canvas.focus({ preventScroll: true });
-        guardRequested = true;
+        advanceBeforeInput();
+        kb2Input.keyDown("Space");
+        kb2Input.keyUp("Space");
     });
     const panelObserver = new MutationObserver(syncAnimation);
     panelObserver.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    panelObserver.observe(catalogView, { attributes: true, attributeFilter: ["hidden"] });
 
     let spritesManifest;
     const isValidActionMap = (actionMap, frameCount, exactLength) => (
@@ -2682,10 +2626,6 @@ function calculateCharacterDamage(character, damageType, comparisonIndex,
     return { baseDamages, bonuses, hits, values, bonusPercent };
 }
 
-function isRangedWeapon(slot, selection) {
-    return slot === "weapon" && ["bow", "wand"].includes(selection.card.art_subtype);
-}
-
 function getAppliedDamageBonusPercent(damageType, comparisonIndex) {
     const state = comparisonStates[comparisonIndex];
     let bonusPercent = 0;
@@ -2853,6 +2793,7 @@ function calculateGoblinHitDamage(character, comparisonIndex, damageType = "mele
 }
 
 function renderCharacterPanel(comparisonIndex) {
+    if (comparisonIndex === 0) invalidatePreviewLoadout?.();
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     const state = comparisonStates[comparisonIndex];
     if (!panel || !state) return;
