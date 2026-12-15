@@ -32,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=80">
-    <script type="module" src="./app.js?v=109-motion"></script>
+    <link rel="stylesheet" href="./styles.css?v=81">
+    <script type="module" src="./app.js?v=110-touch"></script>
     <script type="module" src="./rank-guide.js?v=3"></script>
     <script type="module" src="./field-spirit-decoration.js?v=8-stability"></script>
     <script type="module" src="./catalog-ads.js?v=1"></script>
@@ -216,20 +216,21 @@
                     <button id="character-preview-receive" class="character-preview-variant" type="button" aria-pressed="false" aria-describedby="character-preview-receive-status">受擊體驗</button>
                     <button id="character-preview-guard" class="character-preview-variant" type="button">防禦</button>
                     <p id="character-preview-keys" class="enhancement-character-preview-hint">←／→ 轉向，↑ 前進，A 衝刺，S 近戰，D 遠程，R 魔法（需裝備），↓ 或空白鍵防禦、按住後退。套用第一組裝備。發動率判定通過後，以特殊技能標示的機率上限試算。</p>
-                    <p id="character-preview-gestures" class="enhancement-character-preview-hint">在畫面左側拖曳移動，拉遠奔跑。按住防禦後退。魔法需裝備。套用第一組裝備，發動後以技能機率上限試算。</p>
+                    <p id="character-preview-gestures" class="enhancement-character-preview-hint">左側拖曳移動，拉遠衝刺。長按防禦後退。點魔法可選卡試放，使用第一組裝備。</p>
                 </div>
-                <p id="character-preview-receive-status" data-no-translate hidden></p>
                 <div class="character-preview-stage">
                     <canvas id="enhancement-character-preview" class="enhancement-character-preview" width="640" height="280" tabindex="0" aria-label="人物預覽畫布" aria-describedby="character-preview-keys character-preview-gestures"></canvas>
+                    <div class="preview-stick" aria-hidden="true"></div>
                     <div id="character-preview-touch" role="group" aria-label="觸控操作">
-                        <button type="button" data-preview-key="KeyS">近戰</button>
-                        <button type="button" data-preview-key="KeyD">遠程</button>
                         <button type="button" data-preview-key="KeyR">魔法</button>
                         <button type="button" data-preview-key="Space">防禦</button>
+                        <button type="button" data-preview-key="KeyD">遠程</button>
+                        <button type="button" data-preview-key="KeyS">近戰</button>
                     </div>
                 </div>
+                <p id="character-preview-receive-status" data-no-translate hidden></p>
                 <p id="enhancement-character-preview-status" class="enhancement-character-preview-status" role="status">讀取角色圖集中...</p>
-                <p id="character-preview-area-hint" class="enhancement-character-preview-status" hidden>水、土魔法從 Lv.2 起在自身周圍生效。靠近哥布林，先擋下攻擊再施法，避免被打斷。</p>
+                <p id="character-preview-area-hint" class="enhancement-character-preview-status" hidden>水、土魔法從 Lv.2 起在自身周圍生效，靠近哥布林再施放。</p>
                 <div class="character-preview-roster-heading">
                     <strong>角色選擇</strong>
                     <span id="character-preview-roster-count">讀取中...</span>

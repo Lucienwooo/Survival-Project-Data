@@ -187,6 +187,7 @@ export function createPreviewSkills(random = Math.random) {
                 return true;
             });
         },
+        get receiveEnabled() { return receiveEnabled; },
         get effects() { return effects; }
     };
 }

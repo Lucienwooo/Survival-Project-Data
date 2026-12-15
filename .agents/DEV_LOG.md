@@ -57,3 +57,4 @@
 - 2026-12-15 [Survival-Project-Data] 人物預覽新增預設關閉的 14 種受擊限制與裝備封鎖，支援手機多指移動與攻防 | app.js (previewEquipment、updateReceiveStatus)、character-preview-{skills,battle,simulation,controls,skill-fx}.js、index.html、styles.css、localization.js
 - 2026-12-15 [Survival-Project-Data] 人物預覽分離四屬施法與遠程攻擊，還原蓄力、成敗、範圍及飛行命中，校正耗魔與裝備發動判定 | character-preview-magic.js (previewSpell、createSpellEffects)、character-preview-{battle,simulation,skills}.js、app.js、forest-magic.*
 - 2026-12-15 [Survival-Project-Data] 校正地面與飛行滑行、後退停用鞋效，還原原始技能圖示、四屬鞋及角色 18 防禦、23 導向、24 混色 | character-preview-{controls,simulation,skills,skill-fx,battle}.js、app.js、forest-{guard,skills,boots} 圖集
+- 2026-12-15 [Survival-Project-Data] 角色 23 擺動彈道與掃掠碰撞、轉向滑行、受擊攻擊開關、手機搖桿與選卡施法 | character-preview-{battle,controls,simulation,skills}.js、app.js (pickMagic)、styles.css、四語頁面

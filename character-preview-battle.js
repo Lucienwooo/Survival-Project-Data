@@ -1,5 +1,5 @@
-import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=8";
-import { createPreviewSkills } from "./character-preview-skills.js?v=4";
+import { PREVIEW_DEPTH } from "./character-preview-controls.js?v=9";
+import { createPreviewSkills } from "./character-preview-skills.js?v=5";
 import { createSpellEffects } from "./character-preview-magic.js?v=1";
 
 const TAU = 2 * Math.PI;
@@ -22,13 +22,17 @@ const DEFAULT_SHOT_BODY = [-5, -5, 5, 5];
 // Light sprites have a dark matte. Will's two traps use a light matte instead.
 const GLOW_PROJECTILES = new Set([1, 2, 5, 6, 7, 9, 11, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23]);
 const SPEED_LINES_FPS = 15;
+const LUCY_SHOT = { lifetimeMs: 2800, steered: true };
 // RangedAttack.FlightOf, Lifetime and Hovers use different rules for a few
 // characters. A shot's speed and frame timing come from the current fighter.
 const SPECIAL_RANGED = {
     7: { lifetimeMs: 840 },
     19: { lifetimeMs: 700 },
     8: { hover: true },
-    11: { lifetimeMs: 2800, steered: true },
+    11: LUCY_SHOT,
+    // Premium Lucy's sprite repeats every six frames. Tune the lateral
+    // excursion to just under the radius of its original collision box.
+    23: { ...LUCY_SHOT, sway: 18, swayFrames: 6 },
     12: { armAfterMs: 490 },
 };
 
@@ -182,6 +186,17 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         }
     }
 
+    function cancelStrike() {
+        inRangeSince = null;
+        strikeStartedAt = -Infinity;
+        strikeApplied = false;
+    }
+
+    function setReceive(enabled) {
+        skills.setReceive(enabled);
+        if (!enabled) cancelStrike();
+    }
+
     function updateSkills(timestamp, loadout, receiveEnabled) {
         const poison = skills.update(timestamp, loadout, receiveEnabled);
         if (poison) damageGoblin(timestamp, poison);
@@ -271,7 +286,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         const y = motion.y + Math.cos(heading) * spread * PREVIEW_DEPTH;
         const speed = (hit.shotSpeed ?? 390) * speedMultiplier;
         projectiles.push({
-            ...profile, x, y, angle, offset, distance: 0, createdAt: timestamp, damage,
+            ...profile, x, y, centerX: x, centerY: y, angle, offset, distance: 0, createdAt: timestamp, damage,
             rules, scale, speed, hit, ghost, frameMs: hit.shotFrameMs || 45,
             blend: rules.armAfterMs ? "darken" : GLOW_PROJECTILES.has(character) || ghost ? "screen" : "source-over",
             impactBlend: character === 24 ? "darken" : "screen",
@@ -305,8 +320,15 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         const distance = Math.min(MAX_FLIGHT - shot.distance, hover * 25 + (elapsed - hover) * shot.speed);
         // LiveShotStep reads Lucy's current facing every tick, including
         // the release tick. A released turn key can still carry angular speed.
-        const nextX = shot.x + Math.cos(shot.angle) * distance;
-        const nextY = shot.y + Math.sin(shot.angle) * distance * PREVIEW_DEPTH;
+        const dx = Math.cos(shot.angle);
+        const dy = Math.sin(shot.angle);
+        shot.centerX += dx * distance;
+        shot.centerY += dy * distance * PREVIEW_DEPTH;
+        // Keep steering independent from the wave, then sweep the hitbox
+        // between the actual rendered positions, including the lateral arc.
+        const lateral = rules.sway ? rules.sway * Math.sin(TAU * age / (shot.frameMs * rules.swayFrames)) : 0;
+        const nextX = shot.centerX - dy * lateral;
+        const nextY = shot.centerY + dx * lateral * PREVIEW_DEPTH;
         shot.distance += distance;
         const box = shot.boxes ? shot.boxes[index] : DEFAULT_SHOT_BODY;
         if (!shot.landed && goblin.hp && (!rules.armAfterMs || age >= rules.armAfterMs)
@@ -349,10 +371,11 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
         if (!goblin.hp && timestamp - defeatedAt >= GOBLIN_RECOVERY_MS) respawnGoblin();
         advanceEffects(timestamp, delta, motion.heading);
         if (!goblin.hp || !playerHp || skills.active("隱身斗篷") || skills.active("不能近程攻擊")) {
-            inRangeSince = null;
-            strikeStartedAt = -Infinity;
+            cancelStrike();
             return null;
         }
+        // Keep tracking the character in passive mode, including confusion and reversal.
+        if (!skills.receiveEnabled) cancelStrike();
         if (timestamp < stunnedUntil) return null;
         if (skills.active("導致對方攻擊遲鈍") && timestamp - strikeStartedAt < 1150) {
             strikeStartedAt += delta * 500;
@@ -368,6 +391,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
                 goblin.facing = (directionOf(dx, dy) + offset) % 8;
             }
         }
+        if (!skills.receiveEnabled) return null;
         // Frames 3 and 4 share one swing. Keep checking during its contact
         // window but never apply a second hit from the same strike.
         const distance = Math.hypot(dx, dy / PREVIEW_DEPTH);
@@ -557,7 +581,7 @@ export function createPreviewBattle(context, sheet, atlas, floor, attackSheet, r
 
     return {
         beginCast, releaseSpell: spells.release,
-        skills, updateSkills, reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
+        skills, setReceive, updateSkills, reset, spendResource, melee, fire, step, drawBackground, drawGround, drawGoblin, drawAttackEffect, drawEffects,
         get x() { return goblin.x; },
         get y() { return goblin.y; },
         get goblinHp() { return goblin.hp; },

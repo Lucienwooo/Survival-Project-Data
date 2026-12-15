@@ -1,12 +1,12 @@
 // 1989/06/04
-import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=8";
-import { createPreviewBattle } from "./character-preview-battle.js?v=15";
-import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=6";
-import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=4";
+import { bindPreviewTouch, createKB2Input } from "./character-preview-controls.js?v=9";
+import { createPreviewBattle } from "./character-preview-battle.js?v=16";
+import { attackTimeline, createPreviewSimulation } from "./character-preview-simulation.js?v=7";
+import { canReceive, isSeal, lacksTarget, sealFor } from "./character-preview-skills.js?v=5";
 import { MAGIC_DAMAGE_BASE, previewSpell } from "./character-preview-magic.js?v=1";
 import { drawSkillEffects } from "./character-preview-skill-fx.js?v=3";
 import { equipmentSkills, skillChanceLimit, skillVariantLabel, skillVariants } from "./equipment-skills.js?v=6";
-import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=17-magic";
+import { commentLanguage, initializeLocalization, siteLanguage, sourceAttribute, sourceText, translate } from "./localization.js?v=18-touch";
 
 const FUNCTIONAL_CARDS_URL = new URL("./data/functional-cards.json", import.meta.url);
 const DATA_URL = new URL("./data/cards.json?v=20261213-03", import.meta.url);
@@ -1646,6 +1646,7 @@ function previewEquipment(character, fighter, number, state = comparisonStates[0
         attackRanged: attack("ranged"),
         motion: {
             flyer: [2, 4, 8, 12].includes((number - 1) % 12 + 1),
+            baseRunSpeed: fighter.runSpeed,
             walkSpeed: wearingBoots ? fighter.walkSpeed : fighter.walkSpeed * speed,
             runSpeed: Math.max(1, fighter.runSpeed * speed),
             walkAcceleration: wearingBoots ? fighter.walkAcceleration : fighter.walkAcceleration * accel,
@@ -1774,6 +1775,7 @@ async function initializeEnhancementCharacterPreview() {
         const fx = atlas.magic[loadout?.magic?.element];
         if (simulation?.castFailed) labels.magic = "施法失敗";
         const note = fx?.loading ? "｜魔法素材載入中" : fx?.failed ? "｜魔法素材載入失敗"
+            : simulation?.castNote ? "｜" + simulation.castNote
             : activeSprite.actions ? "" : "｜動作順序待核對";
         const nextStatus = `${activeSprite.label}｜${labels[action]}｜朝${directionLabels[direction]}${note}｜HP ${battle.playerHp}/${battle.playerMaxHp}`;
         if (previousStatus !== nextStatus) {
@@ -1809,7 +1811,7 @@ async function initializeEnhancementCharacterPreview() {
             return translate(name) + (mismatch ? " (" + translate("未套用對應裝備") + ")" : remaining);
         });
         const message = labels.length ? translate("靠近哥布林，未防住時判定") + " · " + labels.join(" / ")
-            : translate("請在第一組裝備選擇可體驗的限制或封鎖技能。");
+            : translate("靠近哥布林就會受到攻擊。第一組可選擇限制或封鎖技能。");
         if (receiveStatus.textContent !== message) receiveStatus.textContent = message;
     };
 
@@ -2015,10 +2017,28 @@ async function initializeEnhancementCharacterPreview() {
     const advanceBeforeInput = () => {
         if (!paused()) simulation?.advance(performance.now());
     };
+    const pickMagic = (anchor, open = true) => {
+        if (!simulation || paused()) return true;
+        if (readLoadout().magic || comparisonStates[0].locked) return false;
+        if (!open) return true;
+        const active = simulation;
+        renderEquipmentPicker(0, "magic", anchor, () => {
+            if (paused() || simulation !== active) return;
+            canvas.focus({ preventScroll: true });
+            advanceBeforeInput();
+            kb2Input.keyDown("KeyR");
+            kb2Input.keyUp("KeyR");
+        });
+        return true;
+    };
     document.addEventListener("keydown", (event) => {
         if (paused() || document.activeElement !== canvas || !simulation
             || event.ctrlKey || event.metaKey || event.altKey) return;
         advanceBeforeInput();
+        if (event.code === "KeyR" && (event.repeat || pickMagic(canvas))) {
+            event.preventDefault();
+            return;
+        }
         if (kb2Input.keyDown(event.code)) event.preventDefault();
     });
     document.addEventListener("keyup", (event) => {
@@ -2030,7 +2050,7 @@ async function initializeEnhancementCharacterPreview() {
     window.addEventListener("blur", clearPressedInputs);
     document.addEventListener("visibilitychange", syncAnimation);
     canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
-    if (touchControls) bindPreviewTouch(canvas, touchControls, kb2Input, advanceBeforeInput);
+    if (touchControls) bindPreviewTouch(canvas, touchControls, kb2Input, advanceBeforeInput, pickMagic);
     receiveButton?.addEventListener("click", () => {
         advanceBeforeInput();
         receiveEnabled = !receiveEnabled;
@@ -2038,7 +2058,7 @@ async function initializeEnhancementCharacterPreview() {
         receiveButton.setAttribute("aria-pressed", String(receiveEnabled));
         receiveStatus.hidden = !receiveEnabled;
         if (loadout) loadout.receiveEnabled = receiveEnabled;
-        battle?.skills.setReceive(receiveEnabled);
+        battle?.setReceive(receiveEnabled);
         canvas.focus({ preventScroll: true });
     });
     guardButton?.addEventListener("click", () => {
@@ -2514,7 +2534,7 @@ function positionEquipmentPicker(anchor) {
     const edge = 8;
     const left = Math.min(
         Math.max(edge, anchorRect.left + (anchorRect.width - pickerRect.width) / 2),
-        Math.max(edge, window.innerWidth - pickerRect.width - edge)
+        Math.max(edge, document.documentElement.clientWidth - pickerRect.width - edge)
     );
     const top = Math.min(
         Math.max(edge, anchorRect.top + (anchorRect.height - pickerRect.height) / 2),
@@ -2528,7 +2548,7 @@ function repositionOpenEquipmentPicker() {
     if (equipmentPickerDialog.open && equipmentPickerAnchor) positionEquipmentPicker(equipmentPickerAnchor);
 }
 
-function renderEquipmentPicker(comparisonIndex, slot, anchor) {
+function renderEquipmentPicker(comparisonIndex, slot, anchor, onEquip) {
     const panel = document.querySelector(`.compare-panel[data-comparison-index="${comparisonIndex}"]`);
     const state = comparisonStates[comparisonIndex];
     if (!panel || !state || state.locked) return;
@@ -2564,7 +2584,7 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
         return;
     }
     const slotName = slot === "magic" ? "魔法" : slot === "weapon" ? "武器" : "防具";
-    equipmentPickerTitle.textContent = `選擇${slotName}裝備`;
+    equipmentPickerTitle.textContent = onEquip ? "裝備至第一組並試放" : `選擇${slotName}裝備`;
 
     const subtypeOrder = slot === "magic"
         ? ["magic"]
@@ -2602,6 +2622,7 @@ function renderEquipmentPicker(comparisonIndex, slot, anchor) {
             state.equipmentApplied[slot] = true;
             renderCompareSlots();
             renderCards();
+            onEquip?.();
         });
         pickerGrid.append(option);
     }

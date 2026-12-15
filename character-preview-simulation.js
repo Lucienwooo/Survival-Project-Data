@@ -1,10 +1,10 @@
-import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=8";
-import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=15";
+import { advancePreviewGuard, advancePreviewMotion, KB2_BUTTON, PREVIEW_DEPTH } from "./character-preview-controls.js?v=9";
+import { PLAYER_RECOVERY_MS } from "./character-preview-battle.js?v=16";
 
 const STEP_MS = 1000 / 60;
 const DIRECTIONS = ["right", "upRight", "up", "upLeft", "left", "downLeft", "down", "downRight"];
 const BUFFER_MS = 220;
-const SPELL_LOAD_BUFFER_MS = 1500;
+const SPELL_LOAD_BUFFER_MS = 12000;
 const facingOf = (heading) => (Math.round(-heading * 4 / Math.PI) + 8) % 8;
 
 // The comparison panel supplies the attack interval. Apply the same speed modifier to
@@ -28,6 +28,10 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
     let remainder = 0;
     let action;
     let queued;
+    let castNote;
+    function notifyCast(message) {
+        castNote = { message, until: now() + 1600 };
+    }
     let attackReady;
     let guardReady;
     let stride;
@@ -40,6 +44,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         input.clear();
         motion.vx = motion.vy = motion.rotation = 0;
         queued = null;
+        castNote = null;
         boots = null;
     }
 
@@ -71,6 +76,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         if (kind === "magic") {
             const spell = battle.beginCast(attack);
             if (!spell) return false;
+            castNote = null;
             action = { ...spell, kind, start: time, fired: false };
             motion.vx = motion.vy = motion.rotation = 0;
             attackReady = time + spell.duration;
@@ -126,8 +132,10 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
             }
         } else if (!action.fired && pose.index >= action.release) {
             action.fired = true;
-            if (action.kind === "magic") battle.releaseSpell(time, motion, action);
-            else battle.fire(time, motion, pose.facing, action.projectile, 1, action.damage, action.speedMultiplier, action.hit);
+            if (action.kind === "magic") {
+                battle.releaseSpell(time, motion, action);
+                if (!action.success) notifyCast("發動率判定失敗");
+            } else battle.fire(time, motion, pose.facing, action.projectile, 1, action.damage, action.speedMultiplier, action.hit);
         }
     }
 
@@ -156,16 +164,34 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         }
         if (action && action.kind !== "defeated" && time - action.start >= action.duration) action = null;
 
-        if ((queued?.kind === "attackRanged" && rangedLocked) || (queued?.kind === "magic" && queued.spell !== build.magic)) queued = null;
+        if (queued?.kind === "attackRanged" && rangedLocked) queued = null;
         const requested = keys.buttons & KB2_BUTTON.block ? "defense"
             : keys.buttons & KB2_BUTTON.melee ? "attackMelee"
             : keys.buttons & KB2_BUTTON.ranged && !rangedLocked ? "attackRanged"
-            : keys.buttons & KB2_BUTTON.magic && build.magic ? "magic" : null;
+            : keys.buttons & KB2_BUTTON.magic ? "magic" : null;
         if (requested && action?.kind !== "defeated") {
             const after = requested === "defense" && action ? action.start + action.duration : time;
-            const spell = requested === "magic" ? build.magic : null;
-            const waiting = spell && !action && atlas.magic?.[spell.element]?.loading;
-            queued = { kind: requested, spell, expires: after + (waiting ? SPELL_LOAD_BUFFER_MS : BUFFER_MS) };
+            queued = { kind: requested, expires: after + BUFFER_MS };
+            if (requested === "magic") {
+                // A tap during recovery is one request, not a new roll on each simulation tick.
+                const ready = Math.max(time, attackReady, action ? action.start + action.duration : 0);
+                queued.spell = build.magic;
+                queued.expires = ready + (atlas.magic?.[build.magic?.element]?.loading ? SPELL_LOAD_BUFFER_MS : BUFFER_MS);
+                castNote = null;
+            }
+        }
+        if (queued?.kind === "magic") {
+            const spell = build.magic;
+            const fx = atlas.magic?.[spell?.element];
+            const reason = skills.sealed("magic") ? "封鎖魔法"
+                : !spell ? "請先套用第一組魔法卡"
+                : spell.element !== queued.spell?.element || spell.level !== queued.spell?.level ? "魔法卡已變更"
+                : fx?.failed || time > queued.expires ? "魔法素材載入失敗"
+                : battle.playerMp < spell.cost ? "MP 不足" : "";
+            if (reason) {
+                notifyCast(reason);
+                queued = null;
+            }
         }
         if (queued && (time > queued.expires || start(queued.kind, time, build))) queued = null;
         const canMove = !action && !immobilized;
@@ -199,8 +225,9 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         if (running && skills.active("加速魔鞋") && !skills.sealed("boots")) {
             speedStats = { ...speedStats, runSpeed: speedStats.runSpeed * 3, runAcceleration: speedStats.runAcceleration * 3 };
         }
-        advancePreviewMotion(motion, { turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running },
-            speedStats, bounds, delta);
+        advancePreviewMotion(motion, {
+            turn, throttle: forward ? 1 : reverse ? -1 : 0, run: running, externalMotion: Boolean(action)
+        }, speedStats, bounds, delta);
         const speed = Math.hypot(motion.vx, motion.vy / PREVIEW_DEPTH);
         if (boots && speed >= speedStats.runSpeed - 1e-6) boots.atSpeed ??= time;
         if (movement === "idle") stride = 0;
@@ -213,6 +240,7 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         });
         if (result === "wounded" || result === "defeated") {
             if (result === "defeated") clear();
+            else if (queued?.kind === "magic" || (action?.kind === "magic" && !action.fired)) notifyCast("施法中斷");
             boots = null;
             queued = null;
             action = { kind: result, start: time, duration: result === "defeated" ? 180 : build.stunMs };
@@ -243,6 +271,10 @@ export function createPreviewSimulation({ battle, atlas, sprite, manifest, numbe
         get time() { return now(); },
         get boots() { return boots; },
         get charging() { return action?.kind === "magic" && !action.fired ? action : null; },
+        get castNote() {
+            if (queued?.kind === "magic") return "等待施法";
+            return castNote?.until > now() ? castNote.message : "";
+        },
         get castFailed() { return action?.kind === "magic" && action.fired && !action.success; },
         get pose() { return pose; }
     };
